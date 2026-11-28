@@ -30,9 +30,9 @@
 //! }
 //! ```
 
-#[cfg(feature = "canvas-backend")]
-use crate::canvas::painter::BYTES_PER_PIXEL;
 use crate::Rotation;
+#[cfg(feature = "canvas-backend")]
+use egui_sdl_core::canvas::{rotate_frame, BYTES_PER_PIXEL};
 use sdl2::event::Event;
 use sdl2::video::{Window, WindowBuilder};
 use sdl2::VideoSubsystem;
@@ -693,119 +693,9 @@ fn paint_turned(
     canvas.present();
 }
 
-/// Copy the frame out of the square offscreen buffer turned, as a tight
-/// window-sized one. `src` holds the screen egui painted — as wide as the window
-/// is tall on a quarter turn — in the top-left corner of a buffer of `pitch`.
-#[cfg(feature = "canvas-backend")]
-fn rotate_frame(
-    rotation: Rotation,
-    src: &[u8],
-    pitch: usize,
-    window: (u32, u32),
-    dst: &mut Vec<u8>,
-) {
-    let (width, height) = (window.0 as usize, window.1 as usize);
-    let row = width * BYTES_PER_PIXEL;
-    if dst.len() != row * height {
-        dst.resize(row * height, 0);
-    }
-    // Walked by destination row, so the writes run straight through; on a
-    // quarter turn it is the reads that step down a column instead, which is the
-    // cheaper of the two to scatter.
-    for (y, line) in dst.chunks_exact_mut(row).enumerate() {
-        for (x, pixel) in line
-            .as_chunks_mut::<BYTES_PER_PIXEL>()
-            .0
-            .iter_mut()
-            .enumerate()
-        {
-            // Where this window pixel sits in the turned screen — the whole-pixel
-            // form of `Rotation::from_window`.
-            let (sx, sy) = match rotation {
-                Rotation::None => (x, y),
-                Rotation::Cw90 => (y, width - 1 - x),
-                Rotation::Cw180 => (width - 1 - x, height - 1 - y),
-                Rotation::Cw270 => (height - 1 - y, x),
-            };
-            let at = sy * pitch + sx * BYTES_PER_PIXEL;
-            pixel.copy_from_slice(&src[at..at + BYTES_PER_PIXEL]);
-        }
-    }
-}
-
 /// egui and GL take linear floats; SDL clears in 8-bit channels.
 #[cfg(feature = "canvas-backend")]
 fn rgb(color: [f32; 4]) -> sdl2::pixels::Color {
     let byte = |c: f32| (c.clamp(0.0, 1.0) * 255.0).round() as u8;
     sdl2::pixels::Color::RGB(byte(color[0]), byte(color[1]), byte(color[2]))
-}
-
-#[cfg(all(test, feature = "canvas-backend"))]
-mod tests {
-    use super::*;
-
-    /// A 3x2 window, so a quarter turn is visibly a different shape.
-    const WINDOW: (u32, u32) = (3, 2);
-
-    /// The screen for this turn, painted into the corner of a square buffer, one
-    /// value per pixel repeated across its channels.
-    fn painted(rotation: Rotation) -> (Vec<u8>, usize) {
-        let (w, h) = if rotation.swaps_axes() {
-            (WINDOW.1, WINDOW.0)
-        } else {
-            WINDOW
-        };
-        let side = WINDOW.0.max(WINDOW.1) as usize;
-        let pitch = side * BYTES_PER_PIXEL;
-        let mut buffer = vec![0u8; pitch * side];
-        for y in 0..h as usize {
-            for x in 0..w as usize {
-                let at = y * pitch + x * BYTES_PER_PIXEL;
-                buffer[at..at + BYTES_PER_PIXEL].fill((y * 10 + x) as u8);
-            }
-        }
-        (buffer, pitch)
-    }
-
-    /// One value per window pixel, row by row.
-    fn presented(rotation: Rotation) -> Vec<u8> {
-        let (src, pitch) = painted(rotation);
-        let mut frame = Vec::new();
-        rotate_frame(rotation, &src, pitch, WINDOW, &mut frame);
-        assert_eq!(
-            frame.len(),
-            WINDOW.0 as usize * WINDOW.1 as usize * BYTES_PER_PIXEL
-        );
-        frame
-            .as_chunks::<BYTES_PER_PIXEL>()
-            .0
-            .iter()
-            .map(|pixel| {
-                assert!(pixel.iter().all(|b| *b == pixel[0]), "a pixel was torn");
-                pixel[0]
-            })
-            .collect()
-    }
-
-    #[test]
-    fn an_unturned_frame_is_copied_across_as_it_is() {
-        assert_eq!(presented(Rotation::None), [0, 1, 2, 10, 11, 12]);
-    }
-
-    #[test]
-    fn a_quarter_turn_clockwise_stands_the_screen_up() {
-        // The screen is 2 wide and 3 tall:  0  1  ·  10 11  ·  20 21
-        // and comes down on the window as: 20 10 0  ·  21 11 1
-        assert_eq!(presented(Rotation::Cw90), [20, 10, 0, 21, 11, 1]);
-    }
-
-    #[test]
-    fn a_half_turn_reverses_both_axes() {
-        assert_eq!(presented(Rotation::Cw180), [12, 11, 10, 2, 1, 0]);
-    }
-
-    #[test]
-    fn a_quarter_turn_counterclockwise_is_the_other_way_round() {
-        assert_eq!(presented(Rotation::Cw270), [1, 11, 21, 0, 10, 20]);
-    }
 }

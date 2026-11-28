@@ -1,13 +1,13 @@
 [package]
 name = "egui-sdl2"
 version = "0.13.0"
-edition = "2021"
-rust-version = "1.95"
+edition.workspace = true
+rust-version.workspace = true
 description = "egui integration for SDL2: event handling and software, OpenGL, or wgpu rendering"
 readme = "README.md"
-license = "MIT OR Apache-2.0"
-repository = "https://github.com/mxmgorin/egui-sdl2"
-homepage = "https://github.com/mxmgorin/egui-sdl2"
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
 documentation = "https://docs.rs/egui-sdl2"
 keywords = ["sdl2", "egui", "gui", "gamedev", "opengl"]
 categories = ["gui", "rendering", "game-development"]
@@ -44,9 +44,10 @@ sdl2-use_ios_framework = ["sdl2/use_ios_framework"]
 sdl2-bundled = ["sdl2/bundled"]
 
 [dependencies]
-log = "0.4.35"
+egui-sdl-core.workspace = true
+log.workspace = true
 sdl2 = { version = "0.38.1", default-features = false }
-egui = "0.37.0"
+egui.workspace = true
 webbrowser = { version = "1.2.7", optional = true }
 # glow-backend:
 glow = { version = "0.17.0", optional = true }

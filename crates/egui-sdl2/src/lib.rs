@@ -45,7 +45,6 @@ pub use sdl2;
 pub mod canvas;
 #[cfg(feature = "glow-backend")]
 pub mod glow;
-pub mod rotation;
 pub mod state;
 #[cfg(feature = "wgpu-backend")]
 pub mod wgpu;
@@ -58,9 +57,10 @@ pub mod window;
 
 #[cfg(feature = "canvas-backend")]
 pub use canvas::EguiCanvas;
+pub use egui_sdl_core::rotation;
+pub use egui_sdl_core::Rotation;
 #[cfg(feature = "glow-backend")]
 pub use glow::*;
-pub use rotation::Rotation;
 pub use state::*;
 #[cfg(feature = "wgpu-backend")]
 pub use wgpu::EguiWgpu;

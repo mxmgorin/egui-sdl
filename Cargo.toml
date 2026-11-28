@@ -1,3 +1,15 @@
 [workspace]
 resolver = "2"
-members = ["crates/egui-sdl2"]
+members = ["crates/egui-sdl-core", "crates/egui-sdl2"]
+
+[workspace.package]
+edition = "2021"
+rust-version = "1.95"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/mxmgorin/egui-sdl2"
+homepage = "https://github.com/mxmgorin/egui-sdl2"
+
+[workspace.dependencies]
+egui-sdl-core = { version = "0.1.0", path = "crates/egui-sdl-core" }
+egui = { version = "0.37.0", default-features = false }
+log = "0.4.35"
