@@ -87,7 +87,7 @@ To get started, create an [`EguiGlow`](https://docs.rs/egui-sdl2/latest/egui_sdl
 Pass SDL2 events to `on_event`, then call `run` and `paint` each frame. For event handling only, you can use
 the [`State`](https://docs.rs/egui-sdl2/latest/egui_sdl2/state/index.html) type.
 
-Examples are available in the [examples/](https://github.com/mxmgorin/egui-sdl2/tree/main/examples/)
+Examples are available in the [examples/](https://github.com/mxmgorin/egui-sdl2/tree/main/crates/egui-sdl2/examples/)
 directory. To run the `canvas` example:
 
 ```sh

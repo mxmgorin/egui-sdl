@@ -40,10 +40,10 @@ jobs:
         run: cargo fmt --check
 
       - name: Run tests
-        run: cargo test
+        run: cargo test --workspace
 
       - name: Clippy (default features)
-        run: cargo clippy --all-targets -- -D warnings
+        run: cargo clippy --workspace --all-targets -- -D warnings
 
       - name: Clippy (all backends)
-        run: cargo clippy --all-targets --features wgpu-backend -- -D warnings
+        run: cargo clippy --workspace --all-targets --features egui-sdl2/wgpu-backend -- -D warnings
