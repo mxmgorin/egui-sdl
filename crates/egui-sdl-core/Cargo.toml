@@ -3,7 +3,7 @@ name = "egui-sdl-core"
 version = "0.1.0"
 edition.workspace = true
 rust-version.workspace = true
-description = "SDL-version-independent core of egui-sdl2: rotation and painter logic"
+description = "SDL-version-independent core of egui-sdl2: input state, rotation, and painter logic"
 readme = "README.md"
 license.workspace = true
 repository.workspace = true
@@ -14,14 +14,17 @@ categories = ["gui", "rendering", "game-development"]
 include = ["LICENSE-APACHE", "LICENSE-MIT", "README.md", "**/*.rs", "Cargo.toml"]
 
 [features]
+# Enable opening links in a browser when an egui hyperlink is clicked.
+links = ["dep:webbrowser"]
 # Enable the wgpu painter.
 wgpu = ["dep:egui-wgpu", "egui-wgpu/capture", "dep:web-time"]
 
 [dependencies]
 egui.workspace = true
 log.workspace = true
+webbrowser = { workspace = true, optional = true }
 egui-wgpu = { workspace = true, optional = true }
 web-time = { workspace = true, optional = true }
 
 [package.metadata.docs.rs]
-features = ["wgpu"]
+features = ["links", "wgpu"]

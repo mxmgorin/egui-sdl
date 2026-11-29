@@ -12,7 +12,8 @@
 //! 4. Run your egui UI code
 //! 5. Apply [`egui::PlatformOutput`] (cursor, clipboard, etc.)
 //!
-use egui::{Key, Modifiers, MouseWheelSource, MouseWheelUnit, PointerButton, Pos2, Rect};
+use egui::{Key, Modifiers, MouseWheelSource, MouseWheelUnit, PointerButton};
+pub use egui_sdl_core::EventResponse;
 use sdl2::event::WindowEvent;
 use sdl2::keyboard::Keycode;
 use sdl2::keyboard::Mod;
@@ -20,107 +21,65 @@ use sdl2::keyboard::Scancode;
 use sdl2::mouse::{Cursor, MouseButton, SystemCursor};
 use sdl2::video::Window;
 
-#[must_use]
-#[derive(Clone, Copy, Debug, Default)]
-pub struct EventResponse {
-    /// If true, egui consumed this event, i.e. wants exclusive use of this event
-    /// (e.g. a mouse click on an egui window, or entering text into a text field).
-    ///
-    /// For instance, if you use egui for a game, you should only
-    /// pass on the events to your game when [`Self::consumed`] is `false`.
-    ///
-    /// Note that egui uses `tab` to move focus between elements, so this will always be `true` for tabs.
-    pub consumed: bool,
-
-    /// Do we need an egui refresh because of this event?
-    pub repaint: bool,
-}
-
 /// Handles the integration between egui and a sdl2 Window.
 ///
 /// Instantiate one of these per viewport/window.
 pub struct State {
-    egui_ctx: egui::Context,
-    egui_input: egui::RawInput,
-    start_time: std::time::Instant,
-    viewport_id: egui::ViewportId,
-    pointer_pos_in_points: Option<egui::Pos2>,
-    /// The finger currently driving synthesized pointer events. The first finger
-    /// down becomes the pointer; extra fingers only feed multi-touch gestures so
-    /// they don't emit phantom clicks. Cleared on its up/cancel.
-    pointer_touch_id: Option<i64>,
-    current_cursor: Option<CurrentCursor>,
-    /// The held modifier keys. egui 0.36 takes them as a `ModifiersChanged`
-    /// event rather than a `RawInput` field, so the current set lives here.
-    modifiers: egui::Modifiers,
-    clipboard: sdl2::clipboard::ClipboardUtil,
-    /// How far the frame is turned on its way to the window. The layout rect is
-    /// the turned screen, and pointer positions come back through it.
-    rotation: crate::Rotation,
+    inner: egui_sdl_core::State<SdlPlatform>,
     window_size: (u32, u32), // cache value and update on events
-    // Drawable size in pixels, cached and refreshed on resize. `take_egui_input`
-    // divides it by the *current* zoom each frame to rebuild `screen_rect`, so a
-    // `set_zoom_factor` after construction is reflected without waiting for a
-    // resize event (otherwise the UI lays out for the wrong rect until rotation).
-    drawable_size: (u32, u32),
 }
 
-/// A file dropped onto the window. egui 0.36 takes dropped files as a trait
-/// object the integration owns; SDL hands over a path, and the bytes are read
-/// from it on demand.
-#[derive(Debug)]
-struct SdlDroppedFile(std::path::PathBuf);
-
-impl egui::DroppedFile for SdlDroppedFile {
-    fn path(&self) -> &std::path::Path {
-        &self.0
-    }
-
-    fn bytes(&self) -> Result<Vec<u8>, String> {
-        std::fs::read(&self.0).map_err(|e| e.to_string())
-    }
+/// SDL2's clipboard, and the cursor shown over the window.
+struct SdlPlatform {
+    clipboard: sdl2::clipboard::ClipboardUtil,
+    cursor: Option<Cursor>, // keep reference
 }
 
-/// Represents currently active cursor.
-///
-/// Contains egui icon and allocation of sdl2 cursor.
-struct CurrentCursor {
-    icon: egui::CursorIcon,
-    cursor: Option<sdl2::mouse::Cursor>, // keep reference
+impl egui_sdl_core::Platform for SdlPlatform {
+    fn clipboard_text(&mut self) -> Option<String> {
+        self.clipboard.clipboard_text().ok()
+    }
+
+    fn set_clipboard_text(&mut self, text: &str) -> Result<(), String> {
+        self.clipboard.set_clipboard_text(text)
+    }
+
+    fn set_cursor_icon(&mut self, icon: Option<egui::CursorIcon>) -> Result<(), String> {
+        let Some(icon) = icon else {
+            self.cursor = None;
+            return Ok(());
+        };
+        match Cursor::from_system(into_sdl2_cursor(icon)) {
+            Ok(cursor) => {
+                cursor.set();
+                self.cursor = Some(cursor);
+                Ok(())
+            }
+            Err(e) => {
+                self.cursor = None;
+                Err(e)
+            }
+        }
+    }
 }
 
 impl State {
     pub fn new(window: &Window, egui_ctx: egui::Context, viewport_id: egui::ViewportId) -> Self {
-        // Unturned until the embedder says otherwise; `set_rotation` is what a
-        // turned panel calls, and the rect is rebuilt every frame regardless.
-        let screen_rect = new_screen_rect(&egui_ctx, window, crate::Rotation::None);
-        let mut egui_input = egui::RawInput {
-            focused: false, // event will tell us when we have focus
-            screen_rect,
-            ..Default::default()
+        let platform = SdlPlatform {
+            clipboard: window.subsystem().clipboard(),
+            cursor: None,
         };
-        egui_input
-            .viewports
-            .entry(egui::ViewportId::ROOT)
-            .or_default()
-            .native_pixels_per_point = Some(native_pixels_per_point(window));
-        let clipboard = window.subsystem().clipboard();
-        let window_size = window.size();
-        let drawable_size = window.drawable_size();
-
-        State {
+        let inner = egui_sdl_core::State::new(
             egui_ctx,
             viewport_id,
-            clipboard,
-            start_time: std::time::Instant::now(),
-            egui_input,
-            pointer_pos_in_points: None,
-            pointer_touch_id: None,
-            current_cursor: None,
-            modifiers: egui::Modifiers::default(),
-            rotation: crate::Rotation::None,
-            window_size,
-            drawable_size,
+            window.drawable_size(),
+            native_pixels_per_point(window),
+            platform,
+        );
+
+        State {
+            inner,
+            window_size: window.size(),
         }
     }
 
@@ -133,12 +92,12 @@ impl State {
     /// sets both.
     #[inline]
     pub fn set_rotation(&mut self, rotation: crate::Rotation) {
-        self.rotation = rotation;
+        self.inner.set_rotation(rotation);
     }
 
     #[inline]
     pub fn rotation(&self) -> crate::Rotation {
-        self.rotation
+        self.inner.rotation()
     }
 
     #[inline]
@@ -152,12 +111,12 @@ impl State {
     /// on HiDPI it differs from [`Self::get_window_size`] (logical points).
     #[inline]
     pub fn get_drawable_size(&self) -> (u32, u32) {
-        self.drawable_size
+        self.inner.drawable_size()
     }
 
     #[inline]
     pub fn get_pointer_pos_in_points(&self) -> Option<egui::Pos2> {
-        self.pointer_pos_in_points
+        self.inner.pointer_pos_in_points()
     }
 
     /// Cap the texture size egui lays its font atlas out for, from the painter's
@@ -165,52 +124,18 @@ impl State {
     /// the atlas is allocated before the first frame.
     #[inline]
     pub fn set_max_texture_side(&mut self, max_texture_side: Option<usize>) {
-        self.egui_input.max_texture_side = max_texture_side;
+        self.inner.set_max_texture_side(max_texture_side);
     }
 
     #[inline]
     pub fn set_theme(&mut self, theme: egui::Theme) {
-        self.egui_input.system_theme.replace(theme);
+        self.inner.set_theme(theme);
     }
 
-    /// Call with the output given by `egui`.
-    ///
-    /// This will, if needed:
-    /// * update the cursor
-    /// * copy text to the clipboard
-    /// * open any clicked urls
-    /// *
+    /// Applies egui's output: cursor, clipboard, clicked links.
     #[inline]
     pub fn handle_platform_output(&mut self, platform_output: egui::PlatformOutput) {
-        for command in &platform_output.commands {
-            match command {
-                egui::OutputCommand::CopyText(text) => {
-                    let result = self.clipboard.set_clipboard_text(text);
-
-                    if result.is_err() {
-                        log::warn!("Failed to set copied text to clipboard");
-                    }
-                }
-                // Ignored: SDL's PRIMARY selection API would raise the minimum SDL version.
-                egui::OutputCommand::TextSelectionSettled(_) => {}
-                egui::OutputCommand::CopyImage(_color_image) => {
-                    log::warn!("CopyImage is not supported")
-                }
-                egui::OutputCommand::OpenUrl(_url) => {
-                    #[cfg(feature = "links")]
-                    if let Err(err) = webbrowser::open(&_url.url) {
-                        log::warn!("Failed to open url: {}", err);
-                    }
-
-                    #[cfg(not(feature = "links"))]
-                    {
-                        log::warn!("Cannot open url - feature \"links\" not enabled.");
-                    }
-                }
-            }
-        }
-
-        self.set_cursor_icon(platform_output.cursor_icon);
+        self.inner.handle_platform_output(platform_output);
     }
 
     /// Prepare for a new frame by extracting the accumulated input,
@@ -220,73 +145,15 @@ impl State {
     /// You need to set [`egui::RawInput::viewports`] yourself though.
     #[inline]
     pub fn take_egui_input(&mut self) -> egui::RawInput {
-        self.egui_input.time = Some(self.start_time.elapsed().as_secs_f64());
-        // Tell egui which viewport is now active:
-        self.egui_input.viewport_id = self.viewport_id;
-
-        // Rebuild `screen_rect` from the cached drawable size and the *current*
-        // zoom factor every frame. `screen_rect` is in points (pixels / ppp), and
-        // ppp depends on `zoom_factor`, which the embedder can change after `new`
-        // (e.g. a HiDPI `set_zoom_factor` on Android). Recomputing here keeps the
-        // layout rect correct without needing a resize event to trigger it.
-        let native_ppp = self
-            .egui_input
-            .viewports
-            .get(&self.viewport_id)
-            .and_then(|v| v.native_pixels_per_point)
-            .unwrap_or(1.0);
-        let ppp = self.egui_ctx.zoom_factor() * native_ppp;
-        if ppp > 0.0 {
-            let points = egui::vec2(self.drawable_size.0 as f32, self.drawable_size.1 as f32) / ppp;
-            if points.x > 0.0 && points.y > 0.0 {
-                // The screen egui lays out for is the *turned* one: a quarter
-                // turn trades width for height.
-                let screen = self.rotation.screen_size(points);
-                self.egui_input.screen_rect =
-                    Some(egui::Rect::from_min_size(egui::Pos2::ZERO, screen));
-            }
-        }
-
-        self.egui_input.take()
+        self.inner.take_egui_input()
     }
 
-    /// Pixels-per-point for mapping window pixel coordinates to egui points.
-    ///
-    /// Built from the *cached* native pixels-per-point — the same value
-    /// [`Self::take_egui_input`] lays `screen_rect` out with (stored on the
-    /// viewport by [`Self::on_size_chage`]) — times the *live* zoom factor.
-    /// Reading the stored native ppp instead of re-querying the window keeps
-    /// pointer coordinates on the same basis as the layout and avoids an SDL
-    /// size query on every pointer event; reading `zoom_factor` live keeps
-    /// `set_zoom_factor`/ctrl-wheel zoom reflected within the same frame.
+    /// Converts window coordinates to drawable pixels at the cached native
+    /// pixels-per-point the layout uses.
     #[inline]
-    fn cached_pixels_per_point(&self) -> f32 {
-        self.egui_ctx.zoom_factor() * self.cached_native_pixels_per_point()
-    }
-
-    /// The drawable-to-window size ratio stored on the viewport at the last
-    /// resize; `1.0` until one is stored.
-    #[inline]
-    fn cached_native_pixels_per_point(&self) -> f32 {
-        self.egui_input
-            .viewports
-            .get(&self.viewport_id)
-            .and_then(|v| v.native_pixels_per_point)
-            .unwrap_or(1.0)
-    }
-
-    /// Convert window coordinates to egui points via
-    /// [`Self::cached_pixels_per_point`], and back through the rotation: egui
-    /// laid the frame out for the turned screen, so that is where a press has to
-    /// land.
-    #[inline]
-    fn pos_in_points(&self, x: f32, y: f32) -> egui::Pos2 {
-        let ppp = self.cached_pixels_per_point();
-        let scale = if ppp > 0.0 { ppp } else { 1.0 };
-        let window = egui::vec2(self.drawable_size.0 as f32, self.drawable_size.1 as f32) / scale;
+    fn pixels(&self, x: f32, y: f32) -> egui::Pos2 {
         // SDL reports window coordinates, and ppp converts drawable pixels.
-        let pixels = egui::pos2(x, y) * self.cached_native_pixels_per_point();
-        self.rotation.from_window(pixels / scale, window)
+        egui::pos2(x, y) * self.inner.native_pixels_per_point()
     }
 
     /// Call this when there is a new event.
@@ -307,48 +174,15 @@ impl State {
                 mouse_btn, x, y, ..
             } => self.on_mouse_button_event(*mouse_btn, false, *x, *y),
             MouseMotion { x, y, .. } => {
-                let pos = self.pos_in_points(*x as f32, *y as f32);
-                self.pointer_pos_in_points = Some(pos);
-                self.egui_input.events.push(egui::Event::PointerMoved(pos));
-                EventResponse {
-                    repaint: true,
-                    consumed: self.egui_ctx.egui_is_using_pointer(),
-                }
+                let pos = self.pixels(*x as f32, *y as f32);
+                self.inner.on_pointer_moved(pos)
             }
-            MouseWheel { x, y, .. } => {
-                let dx = *x as f32;
-                let dy = *y as f32;
-
-                if self.modifiers.command {
-                    // zoom
-                    let delta = (dy / 125.0).exp();
-                    self.egui_input.events.push(egui::Event::Zoom(delta));
-                } else if self.modifiers.shift {
-                    // horizontal scroll
-                    self.egui_input.events.push(egui::Event::MouseWheel {
-                        unit: MouseWheelUnit::Line,
-                        delta: egui::vec2(dx + dy, 0.0),
-                        phase: egui::TouchPhase::Move,
-                        // SDL2 does not tell a wheel from a trackpad.
-                        source: MouseWheelSource::Unknown,
-                        modifiers: self.modifiers,
-                    });
-                } else {
-                    // regular scroll
-                    self.egui_input.events.push(egui::Event::MouseWheel {
-                        unit: MouseWheelUnit::Line,
-                        delta: egui::vec2(dx, dy),
-                        phase: egui::TouchPhase::Move,
-                        // SDL2 does not tell a wheel from a trackpad.
-                        source: MouseWheelSource::Unknown,
-                        modifiers: self.modifiers,
-                    });
-                }
-                EventResponse {
-                    repaint: true,
-                    consumed: self.egui_ctx.egui_wants_pointer_input(),
-                }
-            }
+            MouseWheel { x, y, .. } => self.inner.on_mouse_wheel(
+                egui::vec2(*x as f32, *y as f32),
+                MouseWheelUnit::Line,
+                // SDL2 does not tell a wheel from a trackpad.
+                MouseWheelSource::Unknown,
+            ),
             KeyUp {
                 keycode: Some(kc),
                 scancode: Some(sc),
@@ -362,54 +196,11 @@ impl State {
                 keymod,
                 repeat,
                 ..
-            } => {
-                let resp = self.on_keyboard_event(*kc, *sc, *keymod, true, *repeat);
-
-                if self.modifiers.command && *kc == Keycode::C {
-                    self.egui_input.events.push(egui::Event::Copy);
-                } else if self.modifiers.command && *kc == Keycode::X {
-                    self.egui_input.events.push(egui::Event::Cut);
-                } else if self.modifiers.command && *kc == Keycode::V {
-                    if let Ok(contents) = self.clipboard.clipboard_text() {
-                        self.egui_input.events.push(egui::Event::Text(contents));
-                    }
-                }
-
-                resp
-            }
-            TextInput { text, .. } => {
-                let mut resp = EventResponse {
-                    consumed: true,
-                    repaint: false,
-                };
-                if !text.is_empty() {
-                    // On some platforms we get here when the user presses Cmd-C (copy), ctrl-W, etc.
-                    // We need to ignore these characters that are side-effects of commands.
-                    let is_cmd =
-                        self.modifiers.ctrl || self.modifiers.command || self.modifiers.mac_cmd;
-
-                    if !is_cmd {
-                        self.egui_input
-                            .events
-                            .push(egui::Event::Text(text.to_owned()));
-
-                        resp.repaint = true;
-                    }
-                }
-
-                resp
-            }
-            DropFile { filename, .. } => {
-                self.egui_input
-                    .dropped_files
-                    .push(std::sync::Arc::new(SdlDroppedFile(
-                        std::path::PathBuf::from(filename),
-                    )));
-                EventResponse {
-                    repaint: true,
-                    consumed: false,
-                }
-            }
+            } => self.on_keyboard_event(*kc, *sc, *keymod, true, *repeat),
+            TextInput { text, .. } => self.inner.on_text(text),
+            DropFile { filename, .. } => self
+                .inner
+                .on_dropped_file(std::path::PathBuf::from(filename)),
             FingerDown {
                 touch_id,
                 finger_id,
@@ -461,74 +252,16 @@ impl State {
 
     #[inline]
     fn on_touch(&mut self, info: TouchInfo) -> EventResponse {
-        let consumed = match info.phase {
-            egui::TouchPhase::Start | egui::TouchPhase::End | egui::TouchPhase::Cancel => {
-                self.egui_ctx.egui_wants_pointer_input()
-            }
-            egui::TouchPhase::Move => self.egui_ctx.egui_is_using_pointer(),
-        };
-
         // Fingers come normalized to the window. The cached size shares one basis
         // with the cached ppp, so a touch mid-resize still lands where it was.
-        let (win_w, win_h) = self.window_size;
-        let window_x = info.x * win_w as f32;
-        let window_y = info.y * win_h as f32;
-        let pos = self.pos_in_points(window_x, window_y);
-        self.egui_input.events.push(egui::Event::Touch {
+        let (draw_w, draw_h) = self.inner.drawable_size();
+        self.inner.on_touch(egui_sdl_core::Touch {
             device_id: egui::TouchDeviceId(info.touch_id as u64),
             id: egui::TouchId::from(info.finger_id as u64),
             phase: info.phase,
-            pos,
+            pos: egui::pos2(info.x * draw_w as f32, info.y * draw_h as f32),
             force: Some(info.pressure),
-        });
-
-        // egui's widget layer reacts to pointer events, not raw touch events, so
-        // synthesize a primary-button pointer stream from the first finger (the
-        // same thing egui-winit does). Without this, taps never click buttons on
-        // platforms where the windowing layer doesn't synthesize mouse events from
-        // touch (e.g. Android with SDL_TOUCH_MOUSE_EVENTS off). Extra fingers are
-        // left to the multi-touch event above so they don't emit phantom presses.
-        match info.phase {
-            egui::TouchPhase::Start if self.pointer_touch_id.is_none() => {
-                self.pointer_touch_id = Some(info.finger_id);
-                self.pointer_pos_in_points = Some(pos);
-                // Move to the press point first so egui has a current pointer pos.
-                self.egui_input.events.push(egui::Event::PointerMoved(pos));
-                self.egui_input.events.push(egui::Event::PointerButton {
-                    pos,
-                    button: egui::PointerButton::Primary,
-                    pressed: true,
-                    modifiers: self.modifiers,
-                });
-            }
-            egui::TouchPhase::Move if self.pointer_touch_id == Some(info.finger_id) => {
-                self.pointer_pos_in_points = Some(pos);
-                self.egui_input.events.push(egui::Event::PointerMoved(pos));
-            }
-            egui::TouchPhase::End | egui::TouchPhase::Cancel
-                if self.pointer_touch_id == Some(info.finger_id) =>
-            {
-                self.pointer_touch_id = None;
-                if info.phase == egui::TouchPhase::End {
-                    self.egui_input.events.push(egui::Event::PointerButton {
-                        pos,
-                        button: egui::PointerButton::Primary,
-                        pressed: false,
-                        modifiers: self.modifiers,
-                    });
-                }
-                // A touch pointer has no hover position once lifted; tell egui it's
-                // gone so the next press starts a fresh interaction.
-                self.egui_input.events.push(egui::Event::PointerGone);
-                self.pointer_pos_in_points = None;
-            }
-            _ => {}
-        }
-
-        EventResponse {
-            repaint: true,
-            consumed,
-        }
+        })
     }
 
     fn on_window_event(&mut self, event: WindowEvent, window: &Window) -> EventResponse {
@@ -537,7 +270,7 @@ impl State {
             | WindowEvent::Maximized
             | WindowEvent::Resized(_, _)
             | WindowEvent::SizeChanged(_, _) => {
-                self.on_size_chage(window);
+                self.sync_window_size(window);
                 EventResponse {
                     repaint: true,
                     consumed: false,
@@ -553,34 +286,9 @@ impl State {
                 consumed: false,
                 repaint: true,
             },
-            WindowEvent::Leave => {
-                self.pointer_pos_in_points = None;
-                self.egui_input.events.push(egui::Event::PointerGone);
-                EventResponse {
-                    repaint: true,
-                    consumed: false,
-                }
-            }
-            WindowEvent::TakeFocus | WindowEvent::FocusGained => {
-                self.egui_input.focused = true;
-                self.egui_input
-                    .events
-                    .push(egui::Event::WindowFocused(true));
-                EventResponse {
-                    repaint: true,
-                    consumed: false,
-                }
-            }
-            WindowEvent::FocusLost => {
-                self.egui_input.focused = false;
-                self.egui_input
-                    .events
-                    .push(egui::Event::WindowFocused(false));
-                EventResponse {
-                    repaint: true,
-                    consumed: false,
-                }
-            }
+            WindowEvent::Leave => self.inner.on_pointer_gone(),
+            WindowEvent::TakeFocus | WindowEvent::FocusGained => self.inner.on_focus(true),
+            WindowEvent::FocusLost => self.inner.on_focus(false),
             WindowEvent::HitTest
             | WindowEvent::ICCProfChanged
             | WindowEvent::DisplayChanged(_)
@@ -599,18 +307,8 @@ impl State {
             return EventResponse::default();
         };
 
-        let pos = self.pos_in_points(x as f32, y as f32);
-        self.pointer_pos_in_points = Some(pos);
-        self.egui_input.events.push(egui::Event::PointerButton {
-            pos,
-            button,
-            pressed,
-            modifiers: self.modifiers,
-        });
-        EventResponse {
-            repaint: true,
-            consumed: self.egui_ctx.egui_wants_pointer_input(),
-        }
+        let pos = self.pixels(x as f32, y as f32);
+        self.inner.on_pointer_button(button, pressed, pos)
     }
 
     fn on_keyboard_event(
@@ -625,27 +323,13 @@ impl State {
             return EventResponse::default();
         };
 
-        let modifiers = into_egui_modifiers(keymod);
-        if modifiers != self.modifiers {
-            self.modifiers = modifiers;
-            // Before the key event, so egui reads the key under the new set.
-            self.egui_input
-                .events
-                .push(egui::Event::ModifiersChanged(modifiers));
-        }
-        self.egui_input.events.push(egui::Event::Key {
+        self.inner.on_key(
             key,
-            physical_key: into_egui_physical_key(scancode),
+            into_egui_physical_key(scancode),
             pressed,
             repeat,
-            modifiers: self.modifiers,
-        });
-        // When pressing the Tab key, egui focuses the first focusable element, hence Tab always consumes.
-        let consumed = self.egui_ctx.egui_wants_keyboard_input() || key == Key::Tab;
-        EventResponse {
-            repaint: true,
-            consumed,
-        }
+            into_egui_modifiers(keymod),
+        )
     }
 
     /// Refresh the cached window/drawable size and native pixels-per-point from
@@ -654,49 +338,19 @@ impl State {
     /// unreliable here — the surface can resize on rotation without an event).
     #[inline]
     pub fn sync_window_size(&mut self, window: &Window) {
-        self.on_size_chage(window);
-    }
-
-    #[inline]
-    fn on_size_chage(&mut self, window: &Window) {
         self.window_size = window.size();
-        self.drawable_size = window.drawable_size();
-        self.egui_input.screen_rect = new_screen_rect(&self.egui_ctx, window, self.rotation);
-        self.egui_input
-            .viewports
-            .entry(self.viewport_id)
-            .or_default()
-            .native_pixels_per_point = Some(native_pixels_per_point(window));
+        self.inner
+            .on_resized(window.drawable_size(), native_pixels_per_point(window));
+    }
+}
+
+impl egui_sdl_core::Integration for State {
+    fn take_egui_input(&mut self) -> egui::RawInput {
+        State::take_egui_input(self)
     }
 
-    #[inline]
-    fn set_cursor_icon(&mut self, cursor_icon: egui::CursorIcon) {
-        if let Some(cursor) = &self.current_cursor {
-            if cursor.icon == cursor_icon {
-                return;
-            }
-        }
-
-        if self.pointer_pos_in_points.is_some() {
-            let system_cursor = into_sdl2_cursor(cursor_icon);
-            let mut current_cursor = CurrentCursor {
-                icon: cursor_icon,
-                cursor: None,
-            };
-
-            match Cursor::from_system(system_cursor) {
-                Ok(cursor) => {
-                    cursor.set();
-                    current_cursor.cursor = Some(cursor);
-                }
-                Err(e) => {
-                    log::warn!("Failed to set cursor: {e}")
-                }
-            }
-            self.current_cursor.replace(current_cursor);
-        } else {
-            self.current_cursor = None;
-        }
+    fn handle_platform_output(&mut self, platform_output: egui::PlatformOutput) {
+        State::handle_platform_output(self, platform_output)
     }
 }
 
@@ -715,27 +369,12 @@ pub fn poiner_pos_in_points(
 
 #[inline]
 pub fn into_egui_modifiers(m: Mod) -> Modifiers {
-    let mut mods = Modifiers::NONE;
-
-    if m.intersects(Mod::LCTRLMOD | Mod::RCTRLMOD) {
-        mods.ctrl = true;
-        mods.command = true;
-    }
-
-    if m.intersects(Mod::LSHIFTMOD | Mod::RSHIFTMOD) {
-        mods.shift = true;
-    }
-
-    if m.intersects(Mod::LALTMOD | Mod::RALTMOD) {
-        mods.alt = true;
-    }
-
-    if m.intersects(Mod::LGUIMOD | Mod::RGUIMOD) {
-        mods.mac_cmd = true;
-        mods.command = true;
-    }
-
-    mods
+    egui_sdl_core::modifiers(
+        m.intersects(Mod::LCTRLMOD | Mod::RCTRLMOD),
+        m.intersects(Mod::LSHIFTMOD | Mod::RSHIFTMOD),
+        m.intersects(Mod::LALTMOD | Mod::RALTMOD),
+        m.intersects(Mod::LGUIMOD | Mod::RGUIMOD),
+    )
 }
 
 #[inline]
@@ -770,19 +409,6 @@ pub fn pixels_per_point(egui_ctx: &egui::Context, window: &Window) -> f32 {
     let native_pixels_per_point = native_pixels_per_point(window);
     let egui_zoom_factor = egui_ctx.zoom_factor();
     egui_zoom_factor * native_pixels_per_point
-}
-
-#[inline]
-fn new_screen_rect(
-    egui_ctx: &egui::Context,
-    window: &Window,
-    rotation: crate::Rotation,
-) -> Option<Rect> {
-    let screen_size_in_pixels = screen_size_in_pixels(window);
-    let screen_size_in_points = screen_size_in_pixels / pixels_per_point(egui_ctx, window);
-
-    (screen_size_in_points.x > 0.0 && screen_size_in_points.y > 0.0)
-        .then(|| Rect::from_min_size(Pos2::ZERO, rotation.screen_size(screen_size_in_points)))
 }
 
 #[inline]

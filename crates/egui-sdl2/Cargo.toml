@@ -27,7 +27,7 @@ canvas-backend = ["sdl2-sys", "bytemuck", "egui/bytemuck", "sdl2/unsafe_textures
 # Enable rendering via canvas
 wgpu-backend = ["egui-sdl-core/wgpu", "egui-wgpu", "sdl2/raw-window-handle", "pollster"]
 # Enable opening links in a browser when an egui hyperlink is clicked.
-links = ["webbrowser"]
+links = ["egui-sdl-core/links"]
 # Forward sdl2 features
 sdl2-gfx = ["sdl2/gfx"]
 sdl2-image = ["sdl2/image"]
@@ -48,7 +48,6 @@ egui-sdl-core.workspace = true
 log.workspace = true
 sdl2 = { version = "0.38.1", default-features = false }
 egui.workspace = true
-webbrowser = { version = "1.2.7", optional = true }
 # glow-backend:
 glow = { version = "0.17.0", optional = true }
 egui_glow = { version = "0.37.0", optional = true }
