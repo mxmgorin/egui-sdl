@@ -25,7 +25,7 @@ glow-backend = ["glow", "egui_glow"]
 # Enable rendering via canvas
 canvas-backend = ["sdl2-sys", "bytemuck", "egui/bytemuck", "sdl2/unsafe_textures"]
 # Enable rendering via canvas
-wgpu-backend = ["egui-wgpu", "egui-wgpu/capture", "web-time", "sdl2/raw-window-handle", "pollster"]
+wgpu-backend = ["egui-sdl-core/wgpu", "egui-wgpu", "sdl2/raw-window-handle", "pollster"]
 # Enable opening links in a browser when an egui hyperlink is clicked.
 links = ["webbrowser"]
 # Forward sdl2 features
@@ -56,8 +56,7 @@ egui_glow = { version = "0.37.0", optional = true }
 sdl2-sys = {version = "0.38.1", optional = true }
 bytemuck = { version = "1.25.2", optional = true }
 # wgpu-backend:
-egui-wgpu = { version = "0.37.0", optional = true }
-web-time = { version = "1.1.0", optional = true }
+egui-wgpu = { workspace = true, optional = true }
 # EguiWindow blocks on wgpu's async setup at startup.
 pollster = { version = "1.0.3", optional = true }
 

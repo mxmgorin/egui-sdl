@@ -13,6 +13,15 @@ keywords = ["sdl", "egui", "gui", "gamedev"]
 categories = ["gui", "rendering", "game-development"]
 include = ["LICENSE-APACHE", "LICENSE-MIT", "README.md", "**/*.rs", "Cargo.toml"]
 
+[features]
+# Enable the wgpu painter.
+wgpu = ["dep:egui-wgpu", "egui-wgpu/capture", "dep:web-time"]
+
 [dependencies]
 egui.workspace = true
 log.workspace = true
+egui-wgpu = { workspace = true, optional = true }
+web-time = { workspace = true, optional = true }
+
+[package.metadata.docs.rs]
+features = ["wgpu"]
