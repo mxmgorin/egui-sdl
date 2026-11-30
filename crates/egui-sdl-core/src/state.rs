@@ -23,7 +23,7 @@ pub struct EventResponse {
     pub repaint: bool,
 }
 
-/// The windowing system's side of a [`State`]: clipboard and cursor.
+/// The windowing system's side of a [`State`]: clipboard, cursor and text input.
 pub trait Platform {
     /// Returns the clipboard's text, `None` when it cannot be read.
     fn clipboard_text(&mut self) -> Option<String>;
@@ -34,6 +34,13 @@ pub trait Platform {
     /// Shows `icon` as the mouse cursor; `None` releases the one shown, for the
     /// system default. Returns the reason on failure.
     fn set_cursor_icon(&mut self, icon: Option<egui::CursorIcon>) -> Result<(), String>;
+
+    /// Puts `text` in the primary selection; returns the reason on failure.
+    fn set_primary_selection_text(&mut self, text: &str) -> Result<(), String>;
+
+    /// Starts text input with the input method placed at `area`, the text
+    /// cursor in drawable pixels, or stops it for `None`. Returns the reason on failure.
+    fn set_text_input_area(&mut self, area: Option<Rect>) -> Result<(), String>;
 }
 
 /// A touch, with its position in drawable pixels.
@@ -59,6 +66,8 @@ pub struct State<P> {
     pointer_touch_id: Option<egui::TouchId>,
     /// The cursor last handed to the platform; `None` while the pointer is out.
     cursor_icon: Option<egui::CursorIcon>,
+    /// The text input area last handed to the platform; `None` while stopped.
+    text_input_area: Option<Rect>,
     /// The held modifier keys. egui 0.36 takes them as a `ModifiersChanged`
     /// event rather than a `RawInput` field, so the current set lives here.
     modifiers: egui::Modifiers,
@@ -110,6 +119,7 @@ impl<P: Platform> State<P> {
             pointer_pos_in_points: None,
             pointer_touch_id: None,
             cursor_icon: None,
+            text_input_area: None,
             modifiers: egui::Modifiers::default(),
             rotation: Rotation::None,
             drawable_size,
@@ -142,7 +152,7 @@ impl<P: Platform> State<P> {
         self.pointer_pos_in_points
     }
 
-    /// Drawable pixels per window unit, as last given to [`Self::on_resized`].
+    /// Drawable pixels per egui point before zoom, as last given to [`Self::on_resized`].
     #[inline]
     pub fn native_pixels_per_point(&self) -> f32 {
         self.egui_input
@@ -209,8 +219,11 @@ impl<P: Platform> State<P> {
                         log::warn!("Failed to set copied text to clipboard");
                     }
                 }
-                // Ignored: SDL's PRIMARY selection API would raise the minimum SDL version.
-                egui::OutputCommand::TextSelectionSettled(_) => {}
+                egui::OutputCommand::TextSelectionSettled(text) => {
+                    if let Err(e) = self.platform.set_primary_selection_text(text) {
+                        log::warn!("Failed to set primary selection: {e}");
+                    }
+                }
                 egui::OutputCommand::CopyImage(_color_image) => {
                     log::warn!("CopyImage is not supported")
                 }
@@ -229,6 +242,10 @@ impl<P: Platform> State<P> {
         }
 
         self.set_cursor_icon(platform_output.cursor_icon);
+        let text_input_area = platform_output
+            .ime
+            .map(|ime| self.rect_in_pixels(ime.cursor_rect));
+        self.set_text_input_area(text_input_area);
     }
 
     /// Prepare for a new frame by extracting the accumulated input,
@@ -258,10 +275,24 @@ impl<P: Platform> State<P> {
     /// laid the frame out for the turned screen, so that is where a press lands.
     #[inline]
     fn pos_in_points(&self, pixels: Pos2) -> egui::Pos2 {
+        let (scale, window) = self.scale_and_window();
+        self.rotation.from_window(pixels / scale, window)
+    }
+
+    /// Converts a rect egui laid out to drawable pixels, through the rotation.
+    fn rect_in_pixels(&self, rect: Rect) -> Rect {
+        let (scale, window) = self.scale_and_window();
+        let rect = self.rotation.rect_to_window(rect, window);
+        Rect::from_min_max(rect.min * scale, rect.max * scale)
+    }
+
+    /// Returns the pixels-per-point, `1.0` when it is not positive, and the
+    /// window's size in points at that scale.
+    fn scale_and_window(&self) -> (f32, Vec2) {
         let ppp = self.pixels_per_point();
         let scale = if ppp > 0.0 { ppp } else { 1.0 };
         let window = egui::vec2(self.drawable_size.0 as f32, self.drawable_size.1 as f32) / scale;
-        self.rotation.from_window(pixels / scale, window)
+        (scale, window)
     }
 
     /// Feeds a pointer move to `pos`, in drawable pixels.
@@ -343,7 +374,7 @@ impl<P: Platform> State<P> {
     }
 
     /// Feeds a key press or release with the modifiers held at the time; a
-    /// command shortcut also copies, cuts or pastes.
+    /// clipboard key or command shortcut also copies, cuts or pastes.
     pub fn on_key(
         &mut self,
         key: Key,
@@ -369,16 +400,16 @@ impl<P: Platform> State<P> {
         // When pressing the Tab key, egui focuses the first focusable element, hence Tab always consumes.
         let consumed = self.egui_ctx.egui_wants_keyboard_input() || key == Key::Tab;
 
-        if pressed && self.modifiers.command {
-            match key {
-                Key::C => self.egui_input.events.push(egui::Event::Copy),
-                Key::X => self.egui_input.events.push(egui::Event::Cut),
-                Key::V => {
-                    if let Some(contents) = self.platform.clipboard_text() {
-                        self.egui_input.events.push(egui::Event::Text(contents));
-                    }
+        if pressed {
+            let command = self.modifiers.command;
+            if key == Key::Copy || (command && key == Key::C) {
+                self.egui_input.events.push(egui::Event::Copy);
+            } else if key == Key::Cut || (command && key == Key::X) {
+                self.egui_input.events.push(egui::Event::Cut);
+            } else if key == Key::Paste || (command && key == Key::V) {
+                if let Some(contents) = self.platform.clipboard_text() {
+                    self.egui_input.events.push(egui::Event::Text(contents));
                 }
-                _ => {}
             }
         }
 
@@ -510,6 +541,16 @@ impl<P: Platform> State<P> {
         self.cursor_icon = icon;
         if let Err(e) = self.platform.set_cursor_icon(icon) {
             log::warn!("Failed to set cursor: {e}")
+        }
+    }
+
+    fn set_text_input_area(&mut self, area: Option<Rect>) {
+        if self.text_input_area == area {
+            return;
+        }
+        self.text_input_area = area;
+        if let Err(e) = self.platform.set_text_input_area(area) {
+            log::warn!("Failed to set text input: {e}")
         }
     }
 }

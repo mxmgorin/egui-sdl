@@ -16,8 +16,8 @@
 //! - `wgpu` (feature `wgpu`) is a wgpu painter for any window with raw handles.
 //!
 //! Coordinate contract: the binding passes positions in drawable pixels, the
-//! drawable size, and the native pixels-per-point (drawable pixels per window
-//! unit, before egui's zoom); [`State`] converts to egui points.
+//! drawable size, and the native pixels-per-point (drawable pixels per egui
+//! point before egui's zoom); [`State`] converts to egui points.
 
 pub use egui;
 

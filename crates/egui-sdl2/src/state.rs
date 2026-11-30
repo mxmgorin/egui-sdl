@@ -61,6 +61,16 @@ impl egui_sdl_core::Platform for SdlPlatform {
             }
         }
     }
+
+    fn set_primary_selection_text(&mut self, _text: &str) -> Result<(), String> {
+        // Ignored: SDL's PRIMARY selection API would raise the minimum SDL version.
+        Ok(())
+    }
+
+    fn set_text_input_area(&mut self, _area: Option<egui::Rect>) -> Result<(), String> {
+        // Left alone: SDL2 starts text input itself where there is no screen keyboard.
+        Ok(())
+    }
 }
 
 impl State {
@@ -446,7 +456,7 @@ pub fn into_egui_key(key: Keycode) -> Option<Key> {
         Keycode::Tab => Key::Tab,
         Keycode::Backspace => Key::Backspace,
         Keycode::Space => Key::Space,
-        Keycode::Return => Key::Enter,
+        Keycode::Return | Keycode::KpEnter => Key::Enter,
 
         Keycode::Insert => Key::Insert,
         Keycode::Home => Key::Home,
@@ -506,13 +516,18 @@ pub fn into_egui_key(key: Keycode) -> Option<Key> {
         Keycode::F11 => Key::F11,
         Keycode::F12 => Key::F12,
 
-        Keycode::Minus => Key::Minus,
-        Keycode::Equals => Key::Equals,
+        Keycode::Minus | Keycode::KpMinus => Key::Minus,
+        Keycode::Equals | Keycode::KpEquals => Key::Equals,
+        Keycode::Plus | Keycode::KpPlus => Key::Plus,
         Keycode::Semicolon => Key::Semicolon,
         Keycode::Comma => Key::Comma,
-        Keycode::Period => Key::Period,
+        Keycode::Period | Keycode::KpPeriod => Key::Period,
         Keycode::Slash => Key::Slash,
         Keycode::Backslash => Key::Backslash,
+
+        Keycode::Copy => Key::Copy,
+        Keycode::Cut => Key::Cut,
+        Keycode::Paste => Key::Paste,
 
         _ => {
             return None;

@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The `Copy`, `Cut`, `Paste` and `Plus` keys and the keypad's `Enter`,
+  `Plus`, `Minus`, `Equals` and `Period` reach egui.
+
 ### Changed
 
 - The SDL-version-independent part (input state, rotation, painter logic)
