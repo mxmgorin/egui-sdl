@@ -5,7 +5,7 @@
 
 # egui-sdl3
 
-**[egui](https://github.com/emilk/egui) on [SDL3](https://github.com/vhspace/sdl3-rs): SDL3 event handling plus OpenGL rendering.**
+**[egui](https://github.com/emilk/egui) on [SDL3](https://github.com/vhspace/sdl3-rs): SDL3 event handling plus OpenGL and WebGPU rendering.**
 
 The SDL3 sibling of [egui-sdl2](https://crates.io/crates/egui-sdl2), with the same `on_event` / `run` / `paint` loop.
 
@@ -14,6 +14,7 @@ The SDL3 sibling of [egui-sdl2](https://crates.io/crates/egui-sdl2), with the sa
 | Feature | Default | Enables |
 | ------- | ------- | ------- |
 | `glow-backend` | yes | OpenGL rendering via [`glow`](https://crates.io/crates/glow) (`EguiGlow`) |
+| `wgpu-backend` | no | WebGPU rendering via [`wgpu`](https://github.com/gfx-rs/wgpu) (`EguiWgpu`) |
 | `links` | yes | Opening clicked egui hyperlinks in a browser |
 | `default_fonts` | yes | egui's bundled fonts |
 | `sdl3-*` | no | The `sdl3` crate's feature of the same name, e.g. `sdl3-ttf` |
@@ -57,6 +58,7 @@ Examples are in [examples/](https://github.com/mxmgorin/egui-sdl2/tree/main/crat
 
 ```sh
 cargo run -p egui-sdl3 --example sdl3_glow
+cargo run -p egui-sdl3 --example sdl3_wgpu --features wgpu-backend
 ```
 
 ## License

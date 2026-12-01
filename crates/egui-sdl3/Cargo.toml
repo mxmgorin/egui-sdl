@@ -3,7 +3,7 @@ name = "egui-sdl3"
 version = "0.5.0"
 edition.workspace = true
 rust-version.workspace = true
-description = "egui integration for SDL3: event handling and OpenGL rendering"
+description = "egui integration for SDL3: event handling and OpenGL or wgpu rendering"
 readme = "README.md"
 license.workspace = true
 repository.workspace = true
@@ -19,6 +19,8 @@ default = ["links", "default_fonts", "glow-backend"]
 default_fonts = ["egui/default_fonts"]
 # Enable rendering via glow
 glow-backend = ["glow", "egui_glow"]
+# Enable rendering via wgpu
+wgpu-backend = ["egui-sdl-core/wgpu", "egui-wgpu", "sdl3/raw-window-handle"]
 # Enable opening links in a browser when an egui hyperlink is clicked.
 links = ["egui-sdl-core/links"]
 # Forward sdl3 features
@@ -41,10 +43,19 @@ egui.workspace = true
 # glow-backend:
 glow = { version = "0.17.0", optional = true }
 egui_glow = { version = "0.37.0", optional = true }
+# wgpu-backend:
+egui-wgpu = { workspace = true, optional = true }
+
+[dev-dependencies]
+pollster = { version = "1.0.3" }
 
 [[example]]
 name = "sdl3_glow"
 required-features = ["glow-backend"]
 
+[[example]]
+name = "sdl3_wgpu"
+required-features = ["wgpu-backend"]
+
 [package.metadata.docs.rs]
-features = ["glow-backend"]
+features = ["glow-backend", "wgpu-backend"]

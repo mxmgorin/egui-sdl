@@ -33,7 +33,7 @@ impl UiExample {
                     ui.add(egui::Spinner::new());
                     ui.label(egui::RichText::new("egui on SDL3").strong());
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        ui.label(egui::RichText::new("OpenGL").weak());
+                        ui.label(egui::RichText::new("OpenGL · wgpu").weak());
                     });
                 });
 

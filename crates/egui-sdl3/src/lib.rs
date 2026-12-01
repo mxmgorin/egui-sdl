@@ -8,6 +8,7 @@
 //! - Handle [`egui::PlatformOutput`] (clipboard, primary selection, cursor
 //!   updates, text input and IME placement, links).
 //! - Render with OpenGL via [`glow`] (`glow-backend` feature).
+//! - Render with WebGPU via [`wgpu`](https://github.com/gfx-rs/wgpu) (`wgpu-backend` feature).
 //!
 //! ## Usage
 //! ```no_run
@@ -48,9 +49,13 @@ pub use sdl3;
 #[cfg(feature = "glow-backend")]
 pub mod glow;
 pub mod state;
+#[cfg(feature = "wgpu-backend")]
+pub mod wgpu;
 
 pub use egui_sdl_core::rotation;
 pub use egui_sdl_core::{EguiRunOutput, Rotation};
 #[cfg(feature = "glow-backend")]
 pub use glow::*;
 pub use state::*;
+#[cfg(feature = "wgpu-backend")]
+pub use wgpu::EguiWgpu;

@@ -46,4 +46,4 @@ jobs:
         run: cargo clippy --workspace --all-targets -- -D warnings
 
       - name: Clippy (all backends)
-        run: cargo clippy --workspace --all-targets --features egui-sdl2/wgpu-backend -- -D warnings
+        run: cargo clippy --workspace --all-targets --features egui-sdl2/wgpu-backend,egui-sdl3/wgpu-backend -- -D warnings
