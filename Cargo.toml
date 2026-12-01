@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/egui-sdl-core", "crates/egui-sdl2"]
+members = ["crates/egui-sdl-core", "crates/egui-sdl2", "crates/egui-sdl3"]
 
 [workspace.package]
 edition = "2021"

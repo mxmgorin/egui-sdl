@@ -1,0 +1,50 @@
+[package]
+name = "egui-sdl3"
+version = "0.5.0"
+edition.workspace = true
+rust-version.workspace = true
+description = "egui integration for SDL3: event handling and OpenGL rendering"
+readme = "README.md"
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+documentation = "https://docs.rs/egui-sdl3"
+keywords = ["sdl3", "egui", "gui", "gamedev", "opengl"]
+categories = ["gui", "rendering", "game-development"]
+include = ["LICENSE-APACHE", "LICENSE-MIT", "README.md", "CHANGELOG.md", "**/*.rs", "Cargo.toml"]
+
+[features]
+default = ["links", "default_fonts", "glow-backend"]
+# Bundle egui's default fonts; disable to supply your own.
+default_fonts = ["egui/default_fonts"]
+# Enable rendering via glow
+glow-backend = ["glow", "egui_glow"]
+# Enable opening links in a browser when an egui hyperlink is clicked.
+links = ["egui-sdl-core/links"]
+# Forward sdl3 features
+sdl3-image = ["sdl3/image"]
+sdl3-mixer = ["sdl3/mixer"]
+sdl3-ttf = ["sdl3/ttf"]
+sdl3-raw-window-handle = ["sdl3/raw-window-handle"]
+sdl3-unsafe_textures = ["sdl3/unsafe_textures"]
+sdl3-use-vcpkg = ["sdl3/use-vcpkg"]
+sdl3-use-pkgconfig = ["sdl3/use-pkg-config"]
+sdl3-static-link = ["sdl3/static-link"]
+sdl3-link-framework = ["sdl3/link-framework"]
+sdl3-bundled = ["sdl3/build-from-source"]
+
+[dependencies]
+egui-sdl-core.workspace = true
+log.workspace = true
+sdl3 = { version = "0.23.0", default-features = false }
+egui.workspace = true
+# glow-backend:
+glow = { version = "0.17.0", optional = true }
+egui_glow = { version = "0.37.0", optional = true }
+
+[[example]]
+name = "sdl3_glow"
+required-features = ["glow-backend"]
+
+[package.metadata.docs.rs]
+features = ["glow-backend"]
