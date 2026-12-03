@@ -7,6 +7,7 @@
 //! - Translate SDL3 events into [`egui`] events.
 //! - Handle [`egui::PlatformOutput`] (clipboard, primary selection, cursor
 //!   updates, text input and IME placement, links).
+//! - Render with SDL3's 2D renderer via [`sdl3::render::Canvas`] (`canvas-backend` feature).
 //! - Render with OpenGL via [`glow`] (`glow-backend` feature).
 //! - Render with WebGPU via [`wgpu`](https://github.com/gfx-rs/wgpu) (`wgpu-backend` feature).
 //!
@@ -46,12 +47,16 @@ pub use egui;
 pub use egui_glow;
 pub use sdl3;
 
+#[cfg(feature = "canvas-backend")]
+pub mod canvas;
 #[cfg(feature = "glow-backend")]
 pub mod glow;
 pub mod state;
 #[cfg(feature = "wgpu-backend")]
 pub mod wgpu;
 
+#[cfg(feature = "canvas-backend")]
+pub use canvas::EguiCanvas;
 pub use egui_sdl_core::rotation;
 pub use egui_sdl_core::{EguiRunOutput, Rotation};
 #[cfg(feature = "glow-backend")]

@@ -5,7 +5,7 @@
 
 # egui-sdl3
 
-**[egui](https://github.com/emilk/egui) on [SDL3](https://github.com/vhspace/sdl3-rs): SDL3 event handling plus OpenGL and WebGPU rendering.**
+**[egui](https://github.com/emilk/egui) on [SDL3](https://github.com/vhspace/sdl3-rs): SDL3 event handling plus software, OpenGL and WebGPU rendering.**
 
 The SDL3 sibling of [egui-sdl2](https://crates.io/crates/egui-sdl2), with the same `on_event` / `run` / `paint` loop.
 
@@ -13,6 +13,7 @@ The SDL3 sibling of [egui-sdl2](https://crates.io/crates/egui-sdl2), with the sa
 
 | Feature | Default | Enables |
 | ------- | ------- | ------- |
+| `canvas-backend` | yes | Rendering via SDL's 2D renderer (`EguiCanvas`) |
 | `glow-backend` | yes | OpenGL rendering via [`glow`](https://crates.io/crates/glow) (`EguiGlow`) |
 | `wgpu-backend` | no | WebGPU rendering via [`wgpu`](https://github.com/gfx-rs/wgpu) (`EguiWgpu`) |
 | `links` | yes | Opening clicked egui hyperlinks in a browser |
@@ -57,6 +58,7 @@ Build windows with `high_pixel_density()` for full resolution on high-DPI screen
 Examples are in [examples/](https://github.com/mxmgorin/egui-sdl2/tree/main/crates/egui-sdl3/examples/):
 
 ```sh
+cargo run -p egui-sdl3 --example sdl3_canvas
 cargo run -p egui-sdl3 --example sdl3_glow
 cargo run -p egui-sdl3 --example sdl3_wgpu --features wgpu-backend
 ```
