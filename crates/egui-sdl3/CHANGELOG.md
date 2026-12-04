@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Text input starts and stops with egui's text focus, with the IME window at
   the text cursor.
 - Text selected in egui becomes the primary selection.
+- `EguiWindow`, which owns the window and keeps the first renderer from a
+  list that comes up, with `set_rotation` for a UI turned by quarter turns.
 - The `default_fonts` feature, on by default: egui's bundled fonts.
 - The `sdl3-link-framework` feature.
 

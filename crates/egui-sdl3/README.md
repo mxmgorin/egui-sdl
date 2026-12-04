@@ -24,6 +24,37 @@ The SDL3 sibling of [egui-sdl2](https://crates.io/crates/egui-sdl2), with the sa
 
 Both `egui` and `sdl3` are re-exported.
 
+## Or let it pick
+
+`EguiWindow` owns the window and keeps the first renderer from a list that comes up:
+
+```rust
+let mut egui = egui_sdl3::EguiWindow::new(
+    &video,
+    "Egui SDL3",
+    (800, 600),
+    |builder| { builder.resizable().high_pixel_density(); },
+    &egui_sdl3::Renderer::FALLBACK_CHAIN, // GLES 3.0, then GL 3.2 core, then Canvas
+)?;
+loop {
+    for event in event_pump.poll_iter() {
+        egui.on_event(&event);
+    }
+    egui.run(|ctx: &egui::Context| {});
+    egui.paint([0.1, 0.1, 0.1, 1.0]); // clears, paints and presents
+}
+```
+
+| Renderer | Draws with |
+| -------- | ---------- |
+| `Gles3` | OpenGL ES 3.0 |
+| `Gl32` | OpenGL 3.2 core |
+| `Canvas` | SDL's 2D renderer |
+| `CanvasBlit` | SDL's software renderer offscreen, one texture copy per frame |
+| `Wgpu` | wgpu (`wgpu-backend` feature) |
+
+`EguiWindow::set_rotation` turns the UI by quarter turns, input included.
+
 ## Usage
 
 ```rust
@@ -61,6 +92,8 @@ Examples are in [examples/](https://github.com/mxmgorin/egui-sdl2/tree/main/crat
 cargo run -p egui-sdl3 --example sdl3_canvas
 cargo run -p egui-sdl3 --example sdl3_glow
 cargo run -p egui-sdl3 --example sdl3_wgpu --features wgpu-backend
+cargo run -p egui-sdl3 --example sdl3_window # RENDERER=canvas|blit, ROTATION=1..3
+cargo run -p egui-sdl3 --example sdl3_window --features wgpu-backend # RENDERER=wgpu
 ```
 
 ## License

@@ -10,6 +10,8 @@
 //! - Render with SDL3's 2D renderer via [`sdl3::render::Canvas`] (`canvas-backend` feature).
 //! - Render with OpenGL via [`glow`] (`glow-backend` feature).
 //! - Render with WebGPU via [`wgpu`](https://github.com/gfx-rs/wgpu) (`wgpu-backend` feature).
+//! - Or let [`EguiWindow`] pick: it walks a list of renderers and keeps the
+//!   first the device supports.
 //!
 //! ## Usage
 //! ```no_run
@@ -54,6 +56,12 @@ pub mod glow;
 pub mod state;
 #[cfg(feature = "wgpu-backend")]
 pub mod wgpu;
+#[cfg(any(
+    feature = "glow-backend",
+    feature = "canvas-backend",
+    feature = "wgpu-backend"
+))]
+pub mod window;
 
 #[cfg(feature = "canvas-backend")]
 pub use canvas::EguiCanvas;
@@ -64,3 +72,9 @@ pub use glow::*;
 pub use state::*;
 #[cfg(feature = "wgpu-backend")]
 pub use wgpu::EguiWgpu;
+#[cfg(any(
+    feature = "glow-backend",
+    feature = "canvas-backend",
+    feature = "wgpu-backend"
+))]
+pub use window::{EguiWindow, Renderer};

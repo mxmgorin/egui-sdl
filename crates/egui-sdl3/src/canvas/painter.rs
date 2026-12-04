@@ -130,7 +130,7 @@ impl Painter<WindowContext> {
 
 impl<'s> Painter<SurfaceContext<'s>> {
     /// Paint into a surface instead of a window, for drivers that only present
-    /// texture copies.
+    /// texture copies (see [`crate::Renderer::CanvasBlit`]).
     pub fn for_surface(canvas: &Canvas<Surface<'s>>) -> Self {
         Self::for_surface_with_format(canvas, preferred_format(canvas))
     }
