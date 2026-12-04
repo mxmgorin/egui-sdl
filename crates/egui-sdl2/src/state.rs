@@ -18,7 +18,7 @@ use sdl2::event::WindowEvent;
 use sdl2::keyboard::Keycode;
 use sdl2::keyboard::Mod;
 use sdl2::keyboard::Scancode;
-use sdl2::mouse::{Cursor, MouseButton, SystemCursor};
+use sdl2::mouse::{Cursor, MouseButton, MouseWheelDirection, SystemCursor};
 use sdl2::video::Window;
 
 /// Handles the integration between egui and a sdl2 Window.
@@ -187,12 +187,29 @@ impl State {
                 let pos = self.pixels(*x as f32, *y as f32);
                 self.inner.on_pointer_moved(pos)
             }
-            MouseWheel { x, y, .. } => self.inner.on_mouse_wheel(
-                egui::vec2(*x as f32, *y as f32),
-                MouseWheelUnit::Line,
+            MouseWheel {
+                x,
+                y,
+                precise_x,
+                precise_y,
+                direction,
+                ..
+            } => {
+                // An older SDL leaves the precise deltas zero.
+                let precise = egui::vec2(*precise_x, *precise_y);
+                let delta = if precise == egui::Vec2::ZERO {
+                    egui::vec2(*x as f32, *y as f32)
+                } else {
+                    precise
+                };
+                let delta = match direction {
+                    MouseWheelDirection::Flipped => -delta,
+                    _ => delta,
+                };
                 // SDL2 does not tell a wheel from a trackpad.
-                MouseWheelSource::Unknown,
-            ),
+                self.inner
+                    .on_mouse_wheel(delta, MouseWheelUnit::Line, MouseWheelSource::Unknown)
+            }
             KeyUp {
                 keycode: Some(kc),
                 scancode: Some(sc),
