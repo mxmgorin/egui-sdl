@@ -420,6 +420,7 @@ fn into_sdl2_cursor(cursor_icon: egui::CursorIcon) -> SystemCursor {
         egui::CursorIcon::Text => SystemCursor::IBeam,
         egui::CursorIcon::NotAllowed | egui::CursorIcon::NoDrop => SystemCursor::No,
         egui::CursorIcon::Wait => SystemCursor::Wait,
+        egui::CursorIcon::Progress => SystemCursor::WaitArrow,
         //There doesn't seem to be a suitable SDL equivalent...
         _ => SystemCursor::Arrow,
     }
