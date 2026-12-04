@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The SDL-version-independent part (input state, rotation, painter logic)
   moved to the `egui-sdl-core` crate; the public API is unchanged.
+- The `canvas-backend` feature no longer pulls in `bytemuck`.
 
 ### Fixed
 
