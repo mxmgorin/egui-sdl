@@ -22,6 +22,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Mouse wheel deltas honour a flipped scroll direction and use SDL's precise
   (trackpad) deltas where available.
+- A failed texture upload in the `canvas-backend` is logged instead of
+  panicking.
 
 ## [0.13.0] - 2026-11-26
 

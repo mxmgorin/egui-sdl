@@ -270,7 +270,9 @@ impl<C> Painter<C> {
             .entry(id)
             .or_insert_with(|| create_texture(&self.texture_creator, w, h, format));
         let rect = delta.pos.map(|[x, y]| Rect::new(x as i32, y as i32, w, h));
-        tex.update(rect, &self.pixel_scratch, pitch).unwrap();
+        if let Err(e) = tex.update(rect, &self.pixel_scratch, pitch) {
+            log::error!("could not upload an egui texture: {e}");
+        }
     }
 
     #[inline]
