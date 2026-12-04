@@ -89,13 +89,14 @@ impl EguiWgpu {
             sdl2::event::Event::Window {
                 window_id,
                 win_event:
-                    sdl2::event::WindowEvent::Resized(w, h)
-                    | sdl2::event::WindowEvent::SizeChanged(w, h),
+                    sdl2::event::WindowEvent::Resized(..) | sdl2::event::WindowEvent::SizeChanged(..),
                 ..
-            } if *window_id == self.window.id() && *w > 0 && *h > 0 => {
-                let w = NonZeroU32::new(*w as u32).unwrap();
-                let h = NonZeroU32::new(*h as u32).unwrap();
-                self.painter.on_window_resized(self.viewport_id, w, h);
+            } if *window_id == self.window.id() => {
+                // The event reports window units; the surface is in drawable pixels.
+                let (w, h) = self.window.drawable_size();
+                if let (Some(w), Some(h)) = (NonZeroU32::new(w), NonZeroU32::new(h)) {
+                    self.painter.on_window_resized(self.viewport_id, w, h);
+                }
             }
             _ => {}
         }

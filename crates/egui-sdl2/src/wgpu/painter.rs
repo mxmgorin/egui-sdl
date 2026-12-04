@@ -49,7 +49,7 @@ impl Painter {
     ) -> Result<(), WgpuError> {
         unsafe {
             self.inner
-                .set_window(viewport_id, window, window.size())
+                .set_window(viewport_id, window, window.drawable_size())
                 .await
         }
     }
