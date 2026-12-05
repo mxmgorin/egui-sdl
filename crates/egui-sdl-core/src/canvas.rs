@@ -15,6 +15,8 @@ pub const BYTES_PER_PIXEL: usize = 4;
 /// Indices per triangle, and per quad drawn as two of them.
 const TRIANGLE_INDICES: usize = 3;
 const QUAD_INDICES: usize = 2 * TRIANGLE_INDICES;
+/// Distinct vertices of a quad.
+const QUAD_CORNERS: usize = 4;
 
 /// A rect in pixels, as SDL's float rects hold it: corner and size.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -275,14 +277,21 @@ fn as_axis_aligned_quad(
     if corners.len() != QUAD_INDICES {
         return None;
     }
-    let mut uniq: Vec<&egui::epaint::Vertex> = Vec::with_capacity(4);
+    // Fixed-size: this runs per glyph, which is no place to allocate.
+    let mut uniq = [vertices.get(corners[0] as usize)?; QUAD_CORNERS];
+    let mut found = 0;
     for &i in corners {
         let v = vertices.get(i as usize)?;
-        if !uniq.iter().any(|u| u.pos == v.pos && u.uv == v.uv) {
-            uniq.push(v);
+        if uniq[..found].iter().any(|u| u.pos == v.pos && u.uv == v.uv) {
+            continue;
         }
+        if found == QUAD_CORNERS {
+            return None;
+        }
+        uniq[found] = v;
+        found += 1;
     }
-    if uniq.len() != 4 {
+    if found != QUAD_CORNERS {
         return None;
     }
     let color = uniq[0].color;
@@ -290,8 +299,8 @@ fn as_axis_aligned_quad(
         return None;
     }
 
-    let rect = egui::Rect::from_points(&uniq.iter().map(|v| v.pos).collect::<Vec<_>>());
-    let uv = egui::Rect::from_points(&uniq.iter().map(|v| v.uv).collect::<Vec<_>>());
+    let rect = egui::Rect::from_points(&uniq.map(|v| v.pos));
+    let uv = egui::Rect::from_points(&uniq.map(|v| v.uv));
     if rect.width() <= 0.0 || rect.height() <= 0.0 {
         return None;
     }
@@ -501,6 +510,52 @@ mod tests {
             (pixels.x, pixels.y, pixels.x + pixels.w, pixels.y + pixels.h),
             (9, 13, 30, 51)
         );
+    }
+
+    /// Two glyph quads, then a lone triangle: the quads blit, the rest does not.
+    #[test]
+    fn quads_are_told_from_triangles_in_draw_order() {
+        let mut mesh = egui::Mesh::default();
+        let glyph = |mesh: &mut egui::Mesh, x: f32| {
+            mesh.add_rect_with_uv(
+                egui::Rect::from_min_size(egui::pos2(x, 0.0), egui::vec2(8.0, 12.0)),
+                egui::Rect::from_min_max(egui::pos2(0.1, 0.1), egui::pos2(0.2, 0.3)),
+                egui::Color32::WHITE,
+            )
+        };
+        glyph(&mut mesh, 0.0);
+        glyph(&mut mesh, 8.0);
+        let base = mesh.vertices.len() as u32;
+        for pos in [
+            egui::pos2(0.0, 20.0),
+            egui::pos2(5.0, 30.0),
+            egui::pos2(9.0, 21.0),
+        ] {
+            mesh.colored_vertex(pos, egui::Color32::RED);
+        }
+        mesh.add_triangle(base, base + 1, base + 2);
+
+        let pieces: Vec<_> = mesh_pieces(&mesh, 1.0).collect();
+        assert_eq!(pieces.len(), 3);
+        assert!(matches!(pieces[0], MeshPiece::Quad(_)));
+        assert!(matches!(pieces[1], MeshPiece::Quad(_)));
+        assert!(matches!(pieces[2], MeshPiece::Triangle(t) if t.len() == TRIANGLE_INDICES));
+    }
+
+    /// Six indices over more than four distinct vertices are two triangles.
+    #[test]
+    fn two_loose_triangles_are_not_a_quad() {
+        let mut mesh = egui::Mesh::default();
+        for i in 0..6 {
+            mesh.colored_vertex(egui::pos2(i as f32, (i * i) as f32), egui::Color32::WHITE);
+        }
+        mesh.add_triangle(0, 1, 2);
+        mesh.add_triangle(3, 4, 5);
+        let pieces: Vec<_> = mesh_pieces(&mesh, 1.0).collect();
+        assert_eq!(pieces.len(), 2);
+        assert!(pieces
+            .iter()
+            .all(|piece| matches!(piece, MeshPiece::Triangle(_))));
     }
 
     /// A 3x2 window, so a quarter turn is visibly a different shape.
