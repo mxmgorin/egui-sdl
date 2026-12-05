@@ -32,7 +32,7 @@
 
 use crate::Rotation;
 #[cfg(feature = "canvas-backend")]
-use egui_sdl_core::canvas::{rotate_frame, BYTES_PER_PIXEL};
+use egui_sdl_core::canvas::rotate_frame;
 use sdl2::event::Event;
 use sdl2::video::{Window, WindowBuilder};
 use sdl2::VideoSubsystem;
@@ -97,8 +97,6 @@ enum Backend {
         present: sdl2::render::Texture,
         /// Window size `offscreen` and `present` were built for.
         size: (u32, u32),
-        /// The turned copy of the offscreen frame, reused across frames.
-        frame: Vec<u8>,
         egui: crate::EguiCanvas<sdl2::surface::SurfaceContext<'static>>,
     },
     // Boxed: an EguiWgpu is twice the size of the other variants.
@@ -315,7 +313,6 @@ impl EguiWindow {
                 offscreen,
                 present,
                 size,
-                frame,
                 egui,
             } => {
                 // Rebuild on resize so surface, texture and window stay 1:1.
@@ -342,7 +339,11 @@ impl EguiWindow {
                 }
 
                 offscreen.set_draw_color(rgb(clear_color));
-                offscreen.clear();
+                // Only the window's part of the square offscreen is painted and shown.
+                let cleared = offscreen.fill_rect(sdl2::rect::Rect::new(0, 0, size.0, size.1));
+                if let Err(e) = cleared {
+                    log::error!("could not clear the offscreen frame: {e}");
+                }
                 egui.paint(offscreen);
                 let rotation = egui.state.rotation();
                 let surface = offscreen.surface();
@@ -355,10 +356,14 @@ impl EguiWindow {
                     // drivers that show a texture copy and little else.
                     Some(pixels) => {
                         let uploaded = if rotation == Rotation::None {
-                            present.update(None, pixels, pitch)
+                            present
+                                .update(None, pixels, pitch)
+                                .map_err(|e| e.to_string())
                         } else {
-                            rotate_frame(rotation, pixels, pitch, *size, frame);
-                            present.update(None, frame, size.0 as usize * BYTES_PER_PIXEL)
+                            // Turned straight into the texture: no frame copy in between.
+                            present.with_lock(None, |dst, dst_pitch| {
+                                rotate_frame(rotation, pixels, pitch, *size, dst, dst_pitch)
+                            })
                         };
                         if let Err(e) = uploaded {
                             log::error!("could not upload the offscreen frame: {e}");
@@ -553,7 +558,6 @@ fn build_canvas_blit(
         offscreen,
         present,
         size,
-        frame: Vec::new(),
         egui,
     })
 }
@@ -652,23 +656,26 @@ fn paint_turned(
         unreachable!("the target was just built, or was already the right size")
     };
 
+    // The frame egui laid out, in the corner of the square target: a quarter
+    // turn lays it out as tall as the window is wide.
+    let (w, h) = if rotation.swaps_axes() {
+        (window.1, window.0)
+    } else {
+        window
+    };
     let painted = canvas.with_texture_canvas(&mut target.texture, |target| {
         target.set_draw_color(rgb(clear_color));
-        target.clear();
+        if let Err(e) = target.fill_rect(sdl2::rect::Rect::new(0, 0, w, h)) {
+            log::error!("could not clear the turned target: {e}");
+        }
         egui.paint(target);
     });
     if let Err(e) = painted {
         return log::error!("could not paint into the turned target: {e}");
     }
 
-    // The frame egui laid out, in the corner of the square target, and where the
-    // turn lands it: SDL rotates a copy about the centre of its destination, so
-    // a turned frame placed centrally comes down over the whole window.
-    let (w, h) = if rotation.swaps_axes() {
-        (window.1, window.0)
-    } else {
-        window
-    };
+    // SDL rotates a copy about the centre of its destination, so a turned
+    // frame placed centrally comes down over the whole window.
     let src = sdl2::rect::Rect::new(0, 0, w, h);
     let dst = sdl2::rect::Rect::new(
         (window.0 as i32 - w as i32) / 2,

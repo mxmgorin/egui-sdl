@@ -332,41 +332,69 @@ fn as_axis_aligned_quad(
     })
 }
 
-/// Copy the frame out of the square offscreen buffer turned, as a tight
-/// window-sized one. `src` holds the screen egui painted — as wide as the window
-/// is tall on a quarter turn — in the top-left corner of a buffer of `pitch`.
+/// Copies the frame out of the square offscreen buffer turned, into `dst` rows
+/// of `dst_pitch` bytes. `src` holds the screen egui painted, in the top-left
+/// corner of a buffer of `pitch`; a quarter turn makes it as wide as `window` is tall.
 pub fn rotate_frame(
     rotation: Rotation,
     src: &[u8],
     pitch: usize,
     window: (u32, u32),
-    dst: &mut Vec<u8>,
+    dst: &mut [u8],
+    dst_pitch: usize,
 ) {
     let (width, height) = (window.0 as usize, window.1 as usize);
     let row = width * BYTES_PER_PIXEL;
-    if dst.len() != row * height {
-        dst.resize(row * height, 0);
+    let rows = dst
+        .chunks_exact_mut(dst_pitch)
+        .take(height)
+        .map(|line| &mut line[..row]);
+    // Walked by destination row, so the writes run straight through; a quarter
+    // turn scatters the reads down a column instead, the cheaper side to scatter.
+    match rotation {
+        Rotation::None => {
+            for (y, line) in rows.enumerate() {
+                line.copy_from_slice(&src[y * pitch..][..row]);
+            }
+        }
+        Rotation::Cw180 => {
+            for (y, line) in rows.enumerate() {
+                let from = src[(height - 1 - y) * pitch..][..row]
+                    .as_chunks::<BYTES_PER_PIXEL>()
+                    .0;
+                for (pixel, source) in line
+                    .as_chunks_mut::<BYTES_PER_PIXEL>()
+                    .0
+                    .iter_mut()
+                    .zip(from.iter().rev())
+                {
+                    *pixel = *source;
+                }
+            }
+        }
+        Rotation::Cw90 => gather(src, pitch, rows, |x, y| (y, width - 1 - x)),
+        Rotation::Cw270 => gather(src, pitch, rows, |x, y| (height - 1 - y, x)),
     }
-    // Walked by destination row, so the writes run straight through; on a
-    // quarter turn it is the reads that step down a column instead, which is the
-    // cheaper of the two to scatter.
-    for (y, line) in dst.chunks_exact_mut(row).enumerate() {
+}
+
+/// Fills each row of `rows` pixel by pixel from `src`, reading the pixel `at`
+/// names for a window position: the whole-pixel form of `Rotation::from_window`.
+fn gather<'a>(
+    src: &[u8],
+    pitch: usize,
+    rows: impl Iterator<Item = &'a mut [u8]>,
+    at: impl Fn(usize, usize) -> (usize, usize),
+) {
+    for (y, line) in rows.enumerate() {
         for (x, pixel) in line
             .as_chunks_mut::<BYTES_PER_PIXEL>()
             .0
             .iter_mut()
             .enumerate()
         {
-            // Where this window pixel sits in the turned screen — the whole-pixel
-            // form of `Rotation::from_window`.
-            let (sx, sy) = match rotation {
-                Rotation::None => (x, y),
-                Rotation::Cw90 => (y, width - 1 - x),
-                Rotation::Cw180 => (width - 1 - x, height - 1 - y),
-                Rotation::Cw270 => (height - 1 - y, x),
-            };
-            let at = sy * pitch + sx * BYTES_PER_PIXEL;
-            pixel.copy_from_slice(&src[at..at + BYTES_PER_PIXEL]);
+            let (sx, sy) = at(x, y);
+            let from = sy * pitch + sx * BYTES_PER_PIXEL;
+            pixel.copy_from_slice(&src[from..from + BYTES_PER_PIXEL]);
         }
     }
 }
@@ -584,12 +612,9 @@ mod tests {
     /// One value per window pixel, row by row.
     fn presented(rotation: Rotation) -> Vec<u8> {
         let (src, pitch) = painted(rotation);
-        let mut frame = Vec::new();
-        rotate_frame(rotation, &src, pitch, WINDOW, &mut frame);
-        assert_eq!(
-            frame.len(),
-            WINDOW.0 as usize * WINDOW.1 as usize * BYTES_PER_PIXEL
-        );
+        let row = WINDOW.0 as usize * BYTES_PER_PIXEL;
+        let mut frame = vec![0u8; row * WINDOW.1 as usize];
+        rotate_frame(rotation, &src, pitch, WINDOW, &mut frame, row);
         frame
             .as_chunks::<BYTES_PER_PIXEL>()
             .0
@@ -599,6 +624,23 @@ mod tests {
                 pixel[0]
             })
             .collect()
+    }
+
+    /// A locked texture's rows may be wider than the frame's; the padding is
+    /// left alone.
+    #[test]
+    fn a_padded_destination_keeps_its_padding() {
+        let (src, pitch) = painted(Rotation::Cw90);
+        let row = WINDOW.0 as usize * BYTES_PER_PIXEL;
+        let padding = BYTES_PER_PIXEL;
+        let dst_pitch = row + padding;
+        let mut frame = vec![0xAA; dst_pitch * WINDOW.1 as usize];
+        rotate_frame(Rotation::Cw90, &src, pitch, WINDOW, &mut frame, dst_pitch);
+        for line in frame.chunks_exact(dst_pitch) {
+            assert!(line[row..].iter().all(|&b| b == 0xAA));
+        }
+        assert_eq!(frame[0], 20);
+        assert_eq!(frame[dst_pitch], 21);
     }
 
     #[test]
