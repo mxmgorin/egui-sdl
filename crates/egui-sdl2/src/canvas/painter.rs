@@ -317,6 +317,24 @@ impl<C> Painter<C> {
             self.last_clip = Some(clip_rect);
         }
 
+        // Repacked once per mesh, into a buffer kept across meshes and frames:
+        // every flush draws a subset of the indices over the same vertices.
+        self.vertex_scratch.clear();
+        self.vertex_scratch.reserve(mesh.vertices.len());
+        self.vertex_scratch.extend(
+            mesh.vertices
+                .iter()
+                .map(|v| into_sdl_vertex(v, pixels_per_point)),
+        );
+        // A hueless feather vertex would interpolate to black under straight
+        // alpha; corners are shared only within a path, so its hue is safe to take.
+        core::hue_feathers(
+            &mut self.vertex_scratch,
+            &mesh.indices,
+            |v| v.color.a == 0,
+            |v, hue| (v.color.r, v.color.g, v.color.b) = (hue.color.r, hue.color.g, hue.color.b),
+        );
+
         // Text and rectangles tessellate to axis-aligned quads: blit those, they
         // are exact and cheap. Rounded corners, circles and feathering stay on
         // the triangle path. Flushing before each blit keeps egui's draw order.
@@ -324,22 +342,21 @@ impl<C> Painter<C> {
         for piece in core::mesh_pieces(&mesh, pixels_per_point) {
             match piece {
                 MeshPiece::Quad(quad) => {
-                    self.flush_triangles(canvas, texture_ptr, &mesh, pixels_per_point);
+                    self.flush_triangles(canvas, texture_ptr);
                     blit(canvas, texture_ptr, &quad, texture_size);
                 }
                 MeshPiece::Triangle(triangle) => self.index_scratch.extend_from_slice(triangle),
             }
         }
-        self.flush_triangles(canvas, texture_ptr, &mesh, pixels_per_point);
+        self.flush_triangles(canvas, texture_ptr);
     }
 
-    /// Draw whatever indices have accumulated in `index_scratch` as triangles.
+    /// Draw whatever indices have accumulated in `index_scratch` as triangles
+    /// over the mesh's vertices in `vertex_scratch`.
     fn flush_triangles<T: RenderTarget<Context = C>>(
         &mut self,
         canvas: &mut Canvas<T>,
         texture_ptr: *mut sdl2_sys::SDL_Texture,
-        mesh: &egui::Mesh,
-        pixels_per_point: f32,
     ) {
         if self.index_scratch.is_empty() {
             return;
@@ -351,41 +368,16 @@ impl<C> Painter<C> {
                 sdl2_sys::SDL_SetTextureAlphaMod(texture_ptr, 255);
             }
         }
-
-        // Repack egui vertices into SDL's layout in a reused buffer. A zero-copy
-        // cast is impossible (SDL_Vertex is {position, color, tex_coord} vs egui
-        // {pos, uv, color}, and position is scaled by ppp), but reusing the
-        // allocation across meshes/frames avoids a malloc+free per mesh.
-        self.vertex_scratch.clear();
-        self.vertex_scratch.reserve(mesh.vertices.len());
-        self.vertex_scratch.extend(
-            mesh.vertices
-                .iter()
-                .map(|v| into_sdl_vertex(v, pixels_per_point)),
-        );
-        // A feather vertex is fully transparent and epaint gives it no hue, so
-        // SDL's straight-alpha interpolation would fade it to black. With its
-        // triangle's own hue the ramp stays on colour — antialiasing, not a
-        // dark fringe. Corners are only shared within one path, so a triangle
-        // may safely write the hue its path owns.
-        core::hue_feathers(
-            &mut self.vertex_scratch,
-            &self.index_scratch,
-            |v| v.color.a == 0,
-            |v, hue| (v.color.r, v.color.g, v.color.b) = (hue.color.r, hue.color.g, hue.color.b),
-        );
         let verts_len = self.vertex_scratch.len() as c_int;
         let indcs_len = self.index_scratch.len() as c_int;
 
+        // SDL reads only the vertices the indices name, so passing the whole
+        // mesh per flush costs the indices, not the vertices.
         let result = unsafe {
             sdl2_sys::SDL_RenderGeometry(
                 canvas.raw(),
                 texture_ptr,
-                if verts_len == 0 {
-                    std::ptr::null()
-                } else {
-                    self.vertex_scratch.as_ptr()
-                },
+                self.vertex_scratch.as_ptr(),
                 verts_len,
                 self.index_scratch.as_ptr() as *const c_int,
                 indcs_len,

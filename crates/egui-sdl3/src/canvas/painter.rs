@@ -331,27 +331,43 @@ impl<C> Painter<C> {
             self.last_clip = Some(clip_rect);
         }
 
+        // Repacked once per mesh, into a buffer kept across meshes and frames:
+        // every flush draws a subset of the indices over the same vertices.
+        self.vertex_scratch.clear();
+        self.vertex_scratch.reserve(mesh.vertices.len());
+        self.vertex_scratch.extend(
+            mesh.vertices
+                .iter()
+                .map(|v| into_sdl_vertex(v, pixels_per_point)),
+        );
+        // Straight-alpha interpolation would fade a hueless feather to black.
+        core::hue_feathers(
+            &mut self.vertex_scratch,
+            &mesh.indices,
+            |v| v.color.a == 0.0,
+            |v, hue| (v.color.r, v.color.g, v.color.b) = (hue.color.r, hue.color.g, hue.color.b),
+        );
+
         // Flushing the triangles before each blit keeps egui's draw order.
         self.index_scratch.clear();
         for piece in core::mesh_pieces(&mesh, pixels_per_point) {
             match piece {
                 MeshPiece::Quad(quad) => {
-                    self.flush_triangles(canvas, texture_ptr, &mesh, pixels_per_point);
+                    self.flush_triangles(canvas, texture_ptr);
                     blit(canvas, texture_ptr, &quad, texture_size);
                 }
                 MeshPiece::Triangle(triangle) => self.index_scratch.extend_from_slice(triangle),
             }
         }
-        self.flush_triangles(canvas, texture_ptr, &mesh, pixels_per_point);
+        self.flush_triangles(canvas, texture_ptr);
     }
 
-    /// Draws the indices gathered in `index_scratch` as triangles.
+    /// Draws the indices gathered in `index_scratch` as triangles over the
+    /// mesh's vertices in `vertex_scratch`.
     fn flush_triangles<T: RenderTarget<Context = C>>(
         &mut self,
         canvas: &mut Canvas<T>,
         texture_ptr: *mut SDL_Texture,
-        mesh: &egui::Mesh,
-        pixels_per_point: f32,
     ) {
         if self.index_scratch.is_empty() {
             return;
@@ -364,35 +380,18 @@ impl<C> Painter<C> {
                 sdl3::sys::render::SDL_SetTextureAlphaMod(texture_ptr, 255);
             }
         }
-
-        self.vertex_scratch.clear();
-        self.vertex_scratch.reserve(mesh.vertices.len());
-        self.vertex_scratch.extend(
-            mesh.vertices
-                .iter()
-                .map(|v| into_sdl_vertex(v, pixels_per_point)),
-        );
-        // Straight-alpha interpolation would fade a hueless feather to black.
-        core::hue_feathers(
-            &mut self.vertex_scratch,
-            &self.index_scratch,
-            |v| v.color.a == 0.0,
-            |v, hue| (v.color.r, v.color.g, v.color.b) = (hue.color.r, hue.color.g, hue.color.b),
-        );
         let verts_len = self.vertex_scratch.len() as c_int;
         let indcs_len = self.index_scratch.len() as c_int;
 
+        // SDL reads only the vertices the indices name, so passing the whole
+        // mesh per flush costs the indices, not the vertices.
         // SAFETY: both buffers hold the lengths passed, and every index points
         // into the vertices: egui's mesh indices name its own vertices.
         let drawn = unsafe {
             sdl3::sys::render::SDL_RenderGeometry(
                 canvas.raw(),
                 texture_ptr,
-                if verts_len == 0 {
-                    std::ptr::null()
-                } else {
-                    self.vertex_scratch.as_ptr()
-                },
+                self.vertex_scratch.as_ptr(),
                 verts_len,
                 self.index_scratch.as_ptr() as *const c_int,
                 indcs_len,
