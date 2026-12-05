@@ -20,7 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The API follows egui-sdl2 0.14;
-  [its changelog](https://github.com/mxmgorin/egui-sdl2/blob/main/crates/egui-sdl2/CHANGELOG.md)
+  [its changelog](https://github.com/mxmgorin/egui-sdl/blob/main/crates/egui-sdl2/CHANGELOG.md)
   from 0.5.0 on lists the changes since 0.4.0.
 - egui's scale follows the display's scale setting.
 - Updated `egui`, `egui_glow` and `egui-wgpu` from 0.34 to 0.37, and `sdl3`

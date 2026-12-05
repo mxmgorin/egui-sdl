@@ -1,4 +1,4 @@
-[![CI](https://github.com/mxmgorin/egui-sdl2/actions/workflows/ci.yml/badge.svg)](https://github.com/mxmgorin/egui-sdl2/actions)
+[![CI](https://github.com/mxmgorin/egui-sdl/actions/workflows/ci.yml/badge.svg)](https://github.com/mxmgorin/egui-sdl/actions)
 [![egui-sdl2](https://img.shields.io/crates/v/egui-sdl2.svg?label=egui-sdl2)](https://crates.io/crates/egui-sdl2)
 [![egui-sdl3](https://img.shields.io/crates/v/egui-sdl3.svg?label=egui-sdl3)](https://crates.io/crates/egui-sdl3)
 [![License](https://img.shields.io/crates/l/egui-sdl2)](#license)
@@ -7,7 +7,7 @@
 
 **[egui](https://github.com/emilk/egui) on SDL2 and SDL3: event handling plus software, OpenGL and WebGPU rendering behind one API.**
 
-<p align="center"><img src="https://raw.githubusercontent.com/mxmgorin/egui-sdl2/main/assets/demo.gif" alt="egui-sdl2 demo" width="460"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/mxmgorin/egui-sdl/main/assets/demo.gif" alt="egui-sdl2 demo" width="460"></p>
 
 ## Crates
 

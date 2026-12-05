@@ -1,4 +1,4 @@
-[![CI](https://github.com/mxmgorin/egui-sdl2/actions/workflows/ci.yml/badge.svg)](https://github.com/mxmgorin/egui-sdl2/actions)
+[![CI](https://github.com/mxmgorin/egui-sdl/actions/workflows/ci.yml/badge.svg)](https://github.com/mxmgorin/egui-sdl/actions)
 [![Documentation](https://docs.rs/egui-sdl3/badge.svg)](https://docs.rs/egui-sdl3)
 [![crates.io](https://img.shields.io/crates/v/egui-sdl3.svg)](https://crates.io/crates/egui-sdl3)
 [![License](https://img.shields.io/crates/l/egui-sdl3)](#license)
@@ -86,7 +86,7 @@ loop {
 For event handling only, use [`State`](https://docs.rs/egui-sdl3/latest/egui_sdl3/state/index.html).
 Build windows with `high_pixel_density()` for full resolution on high-DPI screens.
 
-Examples are in [examples/](https://github.com/mxmgorin/egui-sdl2/tree/main/crates/egui-sdl3/examples/):
+Examples are in [examples/](https://github.com/mxmgorin/egui-sdl/tree/main/crates/egui-sdl3/examples/):
 
 ```sh
 cargo run -p egui-sdl3 --example sdl3_canvas

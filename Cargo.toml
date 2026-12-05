@@ -6,8 +6,8 @@ members = ["crates/egui-sdl-core", "crates/egui-sdl2", "crates/egui-sdl3"]
 edition = "2021"
 rust-version = "1.95"
 license = "MIT OR Apache-2.0"
-repository = "https://github.com/mxmgorin/egui-sdl2"
-homepage = "https://github.com/mxmgorin/egui-sdl2"
+repository = "https://github.com/mxmgorin/egui-sdl"
+homepage = "https://github.com/mxmgorin/egui-sdl"
 
 [workspace.dependencies]
 egui-sdl-core = { version = "0.1.0", path = "crates/egui-sdl-core" }

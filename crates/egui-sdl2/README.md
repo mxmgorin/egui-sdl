@@ -1,6 +1,6 @@
-[![CI](https://github.com/mxmgorin/egui-sdl2/actions/workflows/ci.yml/badge.svg)](https://github.com/mxmgorin/egui-sdl2/actions)
+[![CI](https://github.com/mxmgorin/egui-sdl/actions/workflows/ci.yml/badge.svg)](https://github.com/mxmgorin/egui-sdl/actions)
 [![Documentation](https://docs.rs/egui-sdl2/badge.svg)](https://docs.rs/egui-sdl2)
-[![Dependencies](https://deps.rs/repo/github/mxmgorin/egui-sdl2/status.svg)](https://deps.rs/repo/github/mxmgorin/egui-sdl2)
+[![Dependencies](https://deps.rs/repo/github/mxmgorin/egui-sdl/status.svg)](https://deps.rs/repo/github/mxmgorin/egui-sdl)
 [![crates.io](https://img.shields.io/crates/v/egui-sdl2.svg)](https://crates.io/crates/egui-sdl2)
 [![Downloads](https://img.shields.io/crates/d/egui-sdl2)](https://crates.io/crates/egui-sdl2)
 [![License](https://img.shields.io/crates/l/egui-sdl2)](#license)
@@ -11,7 +11,7 @@
 
 The SDL3 sibling is [egui-sdl3](https://crates.io/crates/egui-sdl3), with the same `on_event` / `run` / `paint` loop.
 
-<p align="center"><img src="https://raw.githubusercontent.com/mxmgorin/egui-sdl2/main/assets/demo.gif" alt="egui-sdl2 demo" width="460"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/mxmgorin/egui-sdl/main/assets/demo.gif" alt="egui-sdl2 demo" width="460"></p>
 
 ## Why egui-sdl2?
 
@@ -103,7 +103,7 @@ Pass SDL2 events to `on_event`, then call `run` and `paint` each frame. For even
 the [`State`](https://docs.rs/egui-sdl2/latest/egui_sdl2/state/index.html) type.
 Build windows with `allow_highdpi()` for full resolution on high-DPI screens.
 
-Examples are in [examples/](https://github.com/mxmgorin/egui-sdl2/tree/main/crates/egui-sdl2/examples/):
+Examples are in [examples/](https://github.com/mxmgorin/egui-sdl/tree/main/crates/egui-sdl2/examples/):
 
 ```sh
 cargo run -p egui-sdl2 --example canvas

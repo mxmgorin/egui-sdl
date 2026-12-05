@@ -258,21 +258,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Earlier releases
 
-See the [GitHub releases](https://github.com/mxmgorin/egui-sdl2/releases) and
-[tags](https://github.com/mxmgorin/egui-sdl2/tags) for versions 0.3.2 and earlier.
+See the [GitHub releases](https://github.com/mxmgorin/egui-sdl/releases) and
+[tags](https://github.com/mxmgorin/egui-sdl/tags) for versions 0.3.2 and earlier.
 
-[Unreleased]: https://github.com/mxmgorin/egui-sdl2/compare/v0.13.0...HEAD
-[0.13.0]: https://github.com/mxmgorin/egui-sdl2/compare/v0.12.2...v0.13.0
-[0.12.2]: https://github.com/mxmgorin/egui-sdl2/compare/v0.12.1...v0.12.2
-[0.12.1]: https://github.com/mxmgorin/egui-sdl2/compare/v0.12.0...v0.12.1
-[0.12.0]: https://github.com/mxmgorin/egui-sdl2/compare/v0.11.0...v0.12.0
-[0.11.0]: https://github.com/mxmgorin/egui-sdl2/compare/v0.10.0...v0.11.0
-[0.10.0]: https://github.com/mxmgorin/egui-sdl2/compare/v0.9.0...v0.10.0
-[0.9.0]: https://github.com/mxmgorin/egui-sdl2/compare/v0.8.2...v0.9.0
-[0.8.2]: https://github.com/mxmgorin/egui-sdl2/compare/v0.8.1...v0.8.2
-[0.8.1]: https://github.com/mxmgorin/egui-sdl2/compare/v0.8.0...v0.8.1
-[0.8.0]: https://github.com/mxmgorin/egui-sdl2/compare/v0.7.0...v0.8.0
-[0.7.0]: https://github.com/mxmgorin/egui-sdl2/compare/v0.6.0...v0.7.0
-[0.6.0]: https://github.com/mxmgorin/egui-sdl2/compare/v0.5.0...v0.6.0
-[0.5.0]: https://github.com/mxmgorin/egui-sdl2/compare/v0.4.0...v0.5.0
-[0.4.0]: https://github.com/mxmgorin/egui-sdl2/compare/v0.3.2...v0.4.0
+[Unreleased]: https://github.com/mxmgorin/egui-sdl/compare/v0.13.0...HEAD
+[0.13.0]: https://github.com/mxmgorin/egui-sdl/compare/v0.12.2...v0.13.0
+[0.12.2]: https://github.com/mxmgorin/egui-sdl/compare/v0.12.1...v0.12.2
+[0.12.1]: https://github.com/mxmgorin/egui-sdl/compare/v0.12.0...v0.12.1
+[0.12.0]: https://github.com/mxmgorin/egui-sdl/compare/v0.11.0...v0.12.0
+[0.11.0]: https://github.com/mxmgorin/egui-sdl/compare/v0.10.0...v0.11.0
+[0.10.0]: https://github.com/mxmgorin/egui-sdl/compare/v0.9.0...v0.10.0
+[0.9.0]: https://github.com/mxmgorin/egui-sdl/compare/v0.8.2...v0.9.0
+[0.8.2]: https://github.com/mxmgorin/egui-sdl/compare/v0.8.1...v0.8.2
+[0.8.1]: https://github.com/mxmgorin/egui-sdl/compare/v0.8.0...v0.8.1
+[0.8.0]: https://github.com/mxmgorin/egui-sdl/compare/v0.7.0...v0.8.0
+[0.7.0]: https://github.com/mxmgorin/egui-sdl/compare/v0.6.0...v0.7.0
+[0.6.0]: https://github.com/mxmgorin/egui-sdl/compare/v0.5.0...v0.6.0
+[0.5.0]: https://github.com/mxmgorin/egui-sdl/compare/v0.4.0...v0.5.0
+[0.4.0]: https://github.com/mxmgorin/egui-sdl/compare/v0.3.2...v0.4.0
