@@ -1,3 +1,5 @@
+//! Adapted from egui-wgpu's winit painter (MIT OR Apache-2.0, © Emil Ernerfeldt).
+
 use egui::ViewportId;
 use egui_wgpu::capture::CaptureState;
 use egui_wgpu::wgpu::rwh::{HasDisplayHandle, HasWindowHandle};
